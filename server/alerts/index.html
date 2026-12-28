@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e10">
+<link rel="manifest" href="/alerts/app.webmanifest">
+<link rel="apple-touch-icon" href="/alerts/icon.png">
+<link rel="stylesheet" href="/alerts/style.css">
+<title>exe Avisos</title>
+<main>
+  <header><img src="/alerts/icon.png" alt="" width="42" height="42">exe Avisos</header>
+  <section id="install">
+    <h1>Añade los avisos a tu iPhone</h1>
+    <p>En Safari, pulsa Compartir y elige «Añadir a pantalla de inicio». Conserva «Abrir como app web» activado.</p>
+    <p>Abre el nuevo icono de exe Avisos para vincularlo con tu Mac.</p>
+  </section>
+  <section id="pair" hidden>
+    <h1>Vincular avisos</h1>
+    <p>En la app de exe, abre Ajustes → Notificaciones y genera un código. Es válido durante diez minutos.</p>
+    <label for="code">Código de vinculación</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="00000000">
+    <button id="enable" disabled>Permitir avisos</button>
+  </section>
+  <section id="linked" hidden>
+    <h1>Dispositivo vinculado</h1>
+    <p>Elige qué quieres recibir y envía una prueba en Ajustes → Notificaciones de exe.</p>
+    <button id="again">Volver a vincular</button>
+  </section>
+  <section id="notice" hidden>
+    <h1>Hay actividad en exe</h1>
+    <p>Conecta Tailscale para ver los detalles en tu Mac.</p>
+    <a id="open">Abrir en exe</a>
+  </section>
+  <p role="status" id="status"></p>
+</main>
+<script src="/alerts/app.js"></script>
+</html>

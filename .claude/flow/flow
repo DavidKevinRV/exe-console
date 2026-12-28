@@ -1,0 +1,4 @@
+#!/bin/sh
+# `flow`: corre flow.py con su propio entorno (lo crea install.sh). La raíz del repo es la carpeta actual.
+here=$(cd "$(dirname "$0")" && pwd)
+exec "$here/.venv/bin/python" "$here/flow.py" "$@"
