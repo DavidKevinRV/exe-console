@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>dev.keew.execonsole.server</string>
+	<!-- zsh -lic: el mismo entorno que tu terminal (nvm vive en .zshrc), así los agentes ven el mismo PATH -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-lic</string>
+		<string>exec npm run dev</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/Users/elkeew/Documents/proyects/exe-console</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>StandardOutPath</key>
+	<string>/Users/elkeew/Library/Logs/exe-console.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/elkeew/Library/Logs/exe-console.log</string>
+</dict>
+</plist>

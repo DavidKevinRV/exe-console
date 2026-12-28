@@ -1,0 +1,11 @@
+{
+  "id": "/alerts/",
+  "name": "exe Avisos",
+  "short_name": "exe Avisos",
+  "start_url": "/alerts/",
+  "scope": "/alerts/",
+  "display": "standalone",
+  "theme_color": "#0d0e10",
+  "background_color": "#0d0e10",
+  "icons": [{"src": "icon.png", "sizes": "1024x1024", "type": "image/png"}]
+}

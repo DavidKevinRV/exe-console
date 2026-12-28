@@ -1,0 +1,9 @@
+{
+  "project": "/ruta/a/tu/proyecto",
+  "agents": {
+    "claude": ["claude"],
+    "gemini": ["gemini"],
+    "shell": ["zsh", "-l"]
+  },
+  "repos": []
+}

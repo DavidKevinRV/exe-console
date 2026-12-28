@@ -1,0 +1,336 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+        E0C000000000000000000001 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+        E0C000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
+        E0C000000000000000000003 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = ConsoleWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+        E0C000000000000000000004 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = E0C000000000000000000007;
+            buildPhases = (E0C000000000000000000008, E0C000000000000000000009, E0C000000000000000000010,);
+            dependencies = ();
+            fileSystemSynchronizedGroups = (E0C000000000000000000001, E0C000000000000000000002,);
+            name = ConsoleWidgets;
+            productName = ConsoleWidgets;
+            productReference = E0C000000000000000000003;
+            productType = "com.apple.product-type.app-extension";
+        };
+        E0C000000000000000000005 = {isa = PBXTargetDependency; target = E0C000000000000000000004; targetProxy = E0C000000000000000000011; };
+        E0C000000000000000000006 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (E0C000000000000000000012,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+        E0C000000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (E0C000000000000000000013, E0C000000000000000000014,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        E0C000000000000000000008 = {isa = PBXSourcesBuildPhase; files = (); };
+        E0C000000000000000000009 = {isa = PBXFrameworksBuildPhase; files = (); };
+        E0C000000000000000000010 = {isa = PBXResourcesBuildPhase; files = (); };
+        E0C000000000000000000011 = {isa = PBXContainerItemProxy; containerPortal = E0C0000000000000000000C1; proxyType = 1; remoteGlobalIDString = E0C000000000000000000004; remoteInfo = ConsoleWidgets; };
+        E0C000000000000000000012 = {isa = PBXBuildFile; fileRef = E0C000000000000000000003; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+        E0C000000000000000000013 = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = Console.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                DEVELOPMENT_TEAM = ZTZ35A6U2Y;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = "Widgets-Info.plist";
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
+                MARKETING_VERSION = 0.0.1;
+                PRODUCT_BUNDLE_IDENTIFIER = dev.keew.execonsole.widgets;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SKIP_INSTALL = YES;
+                SWIFT_VERSION = 6.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+        };
+        E0C000000000000000000014 = {
+            isa = XCBuildConfiguration;
+            name = Release;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = Console.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                DEVELOPMENT_TEAM = ZTZ35A6U2Y;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = "Widgets-Info.plist";
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
+                MARKETING_VERSION = 0.0.1;
+                PRODUCT_BUNDLE_IDENTIFIER = dev.keew.execonsole.widgets;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SKIP_INSTALL = YES;
+                SWIFT_VERSION = 6.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+        };
+
+
+/* Begin PBXBuildFile section */
+		E0C0000000000000000000B1 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = E0C0000000000000000000D1 /* SwiftTerm */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		E0C0000000000000000000A2 /* ExeConsole.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ExeConsole.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		E0C0000000000000000000A3 /* ExeConsole */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ExeConsole; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E0C0000000000000000000B2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E0C0000000000000000000B1 /* SwiftTerm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E0C0000000000000000000A0 = {
+			isa = PBXGroup;
+			children = (
+				E0C000000000000000000001, E0C000000000000000000002,
+				E0C0000000000000000000A3 /* ExeConsole */,
+				E0C0000000000000000000A1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E0C0000000000000000000A1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E0C000000000000000000003,
+				E0C0000000000000000000A2 /* ExeConsole.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E0C0000000000000000000C0 /* ExeConsole */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E0C0000000000000000000F2 /* Build configuration list for PBXNativeTarget "ExeConsole" */;
+			buildPhases = (
+				E0C0000000000000000000B3 /* Sources */,
+				E0C0000000000000000000B2 /* Frameworks */,
+				E0C0000000000000000000B4 /* Resources */,
+				E0C000000000000000000006,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E0C000000000000000000005,
+			);
+			fileSystemSynchronizedGroups = (
+				E0C000000000000000000001,
+				E0C0000000000000000000A3 /* ExeConsole */,
+			);
+			name = ExeConsole;
+			packageProductDependencies = (
+				E0C0000000000000000000D1 /* SwiftTerm */,
+			);
+			productName = ExeConsole;
+			productReference = E0C0000000000000000000A2 /* ExeConsole.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E0C0000000000000000000C1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = E0C0000000000000000000F1 /* Build configuration list for PBXProject "ExeConsole" */;
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				es,
+				Base,
+			);
+			mainGroup = E0C0000000000000000000A0;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				E0C0000000000000000000D0 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E0C0000000000000000000A1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E0C000000000000000000004,
+				E0C0000000000000000000C0 /* ExeConsole */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E0C0000000000000000000B4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E0C0000000000000000000B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		E0C0000000000000000000E1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E0C0000000000000000000E2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E0C0000000000000000000E3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Console.entitlements;
+				DEVELOPMENT_TEAM = ZTZ35A6U2Y;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = exe;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Para leer el QR de emparejamiento que muestra la Mac.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.keew.execonsole;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E0C0000000000000000000E4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Console.entitlements;
+				DEVELOPMENT_TEAM = ZTZ35A6U2Y;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = exe;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Para leer el QR de emparejamiento que muestra la Mac.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.keew.execonsole;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E0C0000000000000000000F1 /* Build configuration list for PBXProject "ExeConsole" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E0C0000000000000000000E1 /* Debug */,
+				E0C0000000000000000000E2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E0C0000000000000000000F2 /* Build configuration list for PBXNativeTarget "ExeConsole" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E0C0000000000000000000E3 /* Debug */,
+				E0C0000000000000000000E4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		E0C0000000000000000000D0 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.99.6;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E0C0000000000000000000D1 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E0C0000000000000000000D0 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = E0C0000000000000000000C1 /* Project object */;
+}
