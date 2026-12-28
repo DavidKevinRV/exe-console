@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+__pycache__/
+.venv/
+# local de cada máquina
+config.json
+handoffs/
+.backup-pre-relay/
+.claude/settings.local.json
+.claude/flow/features/
+.claude/.cache/
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
