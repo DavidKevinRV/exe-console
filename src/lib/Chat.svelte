@@ -451,7 +451,8 @@
         {/each}
       </div>
     {/if}
-    <textarea bind:this={box} bind:value={text} onkeydown={keydown} rows="3" aria-label={t('Mensaje para Claude')}
+    {#if text.startsWith('!')}<p class="bash-mode">{t('Modo shell: corre en el repo y Claude ve la salida en su siguiente turno')}</p>{/if}
+    <textarea bind:this={box} bind:value={text} onkeydown={keydown} rows="3" aria-label={t('Mensaje para Claude')} class:bash={text.startsWith('!')}
       oninput={() => ((cursor = 0), (hidden = false), (recall = 0))} aria-controls="{id}-commands"
       aria-activedescendant={matches.length ? `${id}-cmd-${cursor}` : undefined}
       placeholder={req
@@ -534,6 +535,8 @@
   .row kbd { margin-left: 2px; border-color: currentColor; color: inherit; opacity: 0.7; }
   input, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; }
   textarea { resize: none; }
+  textarea.bash { border-color: var(--wait); font-family: var(--mono); }
+  .bash-mode { margin: 0 0 6px; color: var(--wait); font-size: 12px; }
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
   .mcp { border-color: var(--border); }

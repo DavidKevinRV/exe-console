@@ -32,6 +32,7 @@
         <span class="badge">MCP</span>
       {/if}
       <strong title={item.name}>{mcp ? mcp[1] + ' / ' + mcp[2] : item.name}</strong>
+      {#if item.mine}<span class="badge mine" title={t('Comando que escribiste con !')}>{t('tú')}</span>{/if}
       <span class="state" data-state={item.state}>{state}</span>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.6"/></svg>
     </span>
@@ -56,6 +57,7 @@
   [data-state=ok]::before { background: var(--ok); }
   [data-state=running]::before { background: var(--active); }
   [data-state=error]::before { background: var(--alert); }
+  .mine { color: var(--wait); background: color-mix(in oklab, var(--wait) 16%, transparent); }
   .heading > svg { color: var(--muted); }
   details[open] .heading > svg { transform: rotate(180deg); }
   .preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 5px; color: var(--muted); overflow-wrap: anywhere; }
