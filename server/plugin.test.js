@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { allowed, repoDir, settingsPatch } from './plugin.js'
+import { allowed, repoDir, settingsPatch, soundFile } from './plugin.js'
 
 const req = (host, origin) => ({ headers: { host, ...(origin ? { origin } : {}) } })
 
@@ -54,5 +54,17 @@ test('settings solo acepta agentes con nombre y comando válidos y un umbral raz
     { agents: ['zsh'] },
     { relayAt: 10 },
     { relayAt: '300000' },
+    { sound: 'beep' },
   ]) assert.throws(() => settingsPatch(bad))
+  assert.deepEqual(settingsPatch({ sound: 'walnut' }), { sound: 'walnut' })
+  assert.deepEqual(settingsPatch({ sound: null }), { sound: null })
+})
+
+test('cada aviso suena con el archivo de su evento y sin perfil no suena', () => {
+  assert.equal(soundFile('walnut', 'question'), 'walnut-input.mp3')
+  assert.equal(soundFile('terminal', 'finished'), 'terminal-done.mp3')
+  assert.equal(soundFile('terminal', 'blocked'), 'terminal-blocked.mp3')
+  assert.equal(soundFile('walnut', 'subagent'), null)
+  assert.equal(soundFile(null, 'question'), null)
+  assert.equal(soundFile('../x', 'question'), null)
 })
