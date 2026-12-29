@@ -2,6 +2,7 @@
   import AgentCall from './AgentCall.svelte'
   import ToolCall from './ToolCall.svelte'
   import ClaudeStatus from './ClaudeStatus.svelte'
+  import StatusLine from './StatusLine.svelte'
   let activity = $state(null)
   let startedAt = $state(null)
   import { onMount, tick, untrack } from 'svelte'
@@ -9,7 +10,7 @@
   import { codeMarks, openCode } from './md.js'
   import { t } from './ui.svelte.js'
 
-  let { id, repo, active, onquit, busy = $bindable() } = $props()
+  let { id, repo, metrics = null, active, onquit, busy = $bindable() } = $props()
 
   // rama del repo del chat: la cambian Claude, una terminal o VS Code sin avisar, así que se relee
   // al terminar cada turno, al volver a la ventana y cada pocos segundos mientras el chat está a la vista
@@ -481,6 +482,7 @@
         <button class="btn primary" disabled={!connected || !alive || !text.trim()}>{t('Enviar')}</button>
       {/if}
     </div>
+    <StatusLine {metrics} active={active && !agent} />
   </form>
 
   {#if running.length && !agent}
