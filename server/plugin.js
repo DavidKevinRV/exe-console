@@ -88,12 +88,26 @@ export function settingsPatch(body) {
       throw new Error('el umbral de relevo debe ser un entero entre 50000 y 1000000')
     out.relayAt = body.relayAt
   }
+  if (body.sound !== undefined) {
+    if (body.sound !== null && !SOUND_PROFILES.includes(body.sound)) throw new Error('perfil de sonido desconocido')
+    out.sound = body.sound
+  }
   return out
+}
+
+export const SOUND_PROFILES = ['terminal', 'walnut']
+// los tres sonidos de cada perfil: hace falta tu respuesta, terminó, se detuvo
+const SOUND_OF = { question: 'input', permission: 'input', review: 'input', finished: 'done', done: 'done', blocked: 'blocked', error: 'blocked' }
+
+/** Archivo de sounds/ para un aviso, o null si el perfil está apagado o el aviso no tiene sonido. */
+export function soundFile(profile, kind) {
+  return SOUND_PROFILES.includes(profile) && SOUND_OF[kind] ? `${profile}-${SOUND_OF[kind]}.mp3` : null
 }
 
 export function exeConsole(configPath = 'config.json') {
   const config = JSON.parse(readFileSync(configPath, 'utf8'))
-  const project = config.project
+  // execFile no expande ~: sin esto flow lee una ruta relativa inexistente y devuelve [] sin error
+  const project = config.project.replace(/^~(?=$|\/)/, os.homedir())
   const remote = config.remote ?? null // { host, user } de Tailscale; sin esto solo loopback
   // el flow lo instala install.sh en ~/.claude, con su propio entorno; config.python solo para usar otro intérprete
   const flowPy = path.join(os.homedir(), '.claude', 'flow', 'flow.py')
@@ -146,7 +160,15 @@ export function exeConsole(configPath = 'config.json') {
     dir: path.join(os.homedir(), 'Library', 'Application Support', 'ExeConsole', 'WebPush'),
     subject: remote?.host ? 'https://' + remote.host + '/alerts/' : 'https://localhost/alerts/',
   })
-  const monitor = monitorFlow({ repos, flow, notifications })
+  // los sonidos suenan en la Mac aunque ningún iPhone esté vinculado
+  const soundsDir = path.join(path.dirname(path.resolve(configPath)), 'sounds')
+  const alerting = () => notifications.active() || !!config.sound
+  const notify = (event) => {
+    notifications.notify(event)
+    const file = soundFile(config.sound, event.kind)
+    if (file) execFile('afplay', [path.join(soundsDir, file)], (err) => err && console.warn('[sound]', err.message))
+  }
+  const monitor = monitorFlow({ repos, flow, notifications: { notify, active: alerting } })
   const watched = new Set()
   let timer
   function watchFlow(repo) {
@@ -157,7 +179,7 @@ export function exeConsole(configPath = 'config.json') {
       clearTimeout(timer)
       timer = setTimeout(() => {
         emit('flow')
-        if (notifications.active()) monitor.scan()
+        if (alerting()) monitor.scan()
       }, 250)
     })
   }
@@ -181,7 +203,7 @@ export function exeConsole(configPath = 'config.json') {
           },
         },
         // evento propio: no vuelve a ejecutar flow.py en cada cambio
-        onNotice: notifications.notify,
+        onNotice: notify,
         onMetrics: (metrics) => emit('metrics', { id, metrics }),
         onTurn: () => refreshTitle(chat),
         onChange: () => {
@@ -332,11 +354,12 @@ export function exeConsole(configPath = 'config.json') {
       return json(res, 200, {})
     }
     if (route === 'GET settings') {
-      return json(res, 200, { project, python, remote, repos: config.repos ?? [], agents: config.agents, relayAt: relayAt() })
+      return json(res, 200, { project, python, remote, repos: config.repos ?? [], agents: config.agents, relayAt: relayAt(), sound: config.sound ?? null })
     }
     if (route === 'PUT settings') {
       Object.assign(config, settingsPatch(await readBody(req)))
       save()
+      monitor.scan() // con sonido y sin iPhone, el monitor de PRDs arranca aquí
       emit('sessions')
       return json(res, 200, {})
     }
@@ -396,7 +419,7 @@ export function exeConsole(configPath = 'config.json') {
       watchFlow(project)
       monitor.scan()
       const poll = setInterval(() => {
-        if (!notifications.active()) return
+        if (!alerting()) return
         for (const repo of repos()) watchFlow(repo)
         monitor.scan()
       }, 60000)

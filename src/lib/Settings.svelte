@@ -8,6 +8,7 @@
   let cfg = $state(null)
   let agents = $state([]) // [{ name, command }] mientras se edita
   let relayAt = $state(0)
+  let sound = $state(null)
   let error = $state('')
   let saved = $state(false)
   let busy = $state(false)
@@ -23,6 +24,7 @@
       if (!res.ok) throw new Error(cfg.error)
       agents = toRows(cfg.agents)
       relayAt = cfg.relayAt
+      sound = cfg.sound
     } catch (e) {
       error = t('No se pudo leer la configuración: {e}', { e: e.message })
     }
@@ -44,7 +46,7 @@
     }
   }
 
-  const save = () => run(() => call('PUT', '/api/settings', { agents: toAgents(agents), relayAt: Number(relayAt) }))
+  const save = () => run(() => call('PUT', '/api/settings', { agents: toAgents(agents), relayAt: Number(relayAt), sound }))
   const removeRepo = async (repo) =>
     (await ask({ title: t('¿Quitar {repo} de la consola? No se borra la carpeta.', { repo }), action: t('Quitar') })) &&
     run(() => call('DELETE', '/api/repos', { repo }))
@@ -101,6 +103,19 @@
       </label>
     </div>
     <p class="group-hint">{t('Aplica a los chats nuevos.')}</p>
+
+    <h3 class="group-title">{t('Sonidos')}</h3>
+    <div class="group">
+      <label class="row">
+        <span class="value">{t('Perfil de sonido')}</span>
+        <select bind:value={sound}>
+          <option value={null}>{t('Sin sonido')}</option>
+          <option value="terminal">Terminal</option>
+          <option value="walnut">Walnut</option>
+        </select>
+      </label>
+    </div>
+    <p class="group-hint">{t('Suena en la Mac cuando Claude necesita tu respuesta, termina o se bloquea.')}</p>
 
     <div class="actions">
       {#if saved}<span class="muted" role="status">{t('Guardado en config.json')}</span>{/if}
