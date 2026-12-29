@@ -57,7 +57,8 @@ El gate se abre si se cumple **cualquiera** de estos. No es una valoración subj
 El riesgo obvio: el blueprint declara tres supuestos cómodos y se calla los cinco incómodos.
 Por eso el registro **se audita**, no se acepta.
 
-En el último round del review loop, a `sdd-hexagon-auditor` se le añade este encargo:
+En el primer round del review loop (no en el último: ahí abre hallazgos cuando ya no hay margen
+para cerrarlos), a `sdd-hexagon-auditor` se le añade este encargo:
 
 > *"Además de tu checklist: busca decisiones que el blueprint tomó y **no** registró como
 > supuesto. Para cada paso del plan pregúntate qué eligió el autor que el PRD, los contratos

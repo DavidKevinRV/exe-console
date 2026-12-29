@@ -8,6 +8,9 @@ llaman; nadie edita el YAML a mano. `prd.md` manda en el contenido, este archivo
     flow.py set <feature> feature|phase|task [id] <estado> [--reason ..] [--spec ..] [--rounds n] [--summary ..]
     flow.py note <feature> add --scope feature|<phase>|<task> --kind mejora|anotacion|cambio "texto"
     flow.py note <feature> close <id> aplicada|descartada
+    flow.py lint <prd.md>                     # chequeos mecánicos del PRD; exit 1 si hay hallazgos
+    flow.py lint-spec <spec.md>               # lo mismo para un spec de /exe
+    flow.py review <feature> <round> [--task id] --bloqueantes n --menores n --nits n
     flow.py show <feature> | flow.py list     # JSON
 """
 
@@ -110,6 +113,17 @@ class Event(BaseModel):
     reason: str | None = None
 
 
+class Review(BaseModel):
+    """Hallazgos de un round de revisión (PRD o spec), para medir si el primero cierra."""
+
+    at: str
+    task: str | None = None  # None: revisión del PRD
+    round: int
+    bloqueantes: int
+    menores: int
+    nits: int
+
+
 class Flow(BaseModel):
     feature: str
     mode: Literal["prd", "quick"]
@@ -121,6 +135,7 @@ class Flow(BaseModel):
     ticket: str | None = None
     phases: list[Phase] = Field(default_factory=list)
     notes: list[Note] = Field(default_factory=list)
+    reviews: list[Review] = Field(default_factory=list)
     history: list[Event] = Field(default_factory=list)
 
 
@@ -301,6 +316,168 @@ def sync(flow: Flow, prd_path: str, text: str) -> None:
     flow.ticket = flow.ticket or next((p.ticket for p in parsed.phases if p.ticket), None)
 
 
+# Archivos que dos tasks paralelas no pueden tocar (exe-prd § Paso A, condición 3).
+_HOT = re.compile(
+    r"(^|/)(migrations?|piccolo_migrations)/|(^|/)bootstrap|(^|/)runtime\.py$|(^|/)__init__\.py$"
+    r"|(^|/)openapi\.ya?ml$|^ui/src/api/|(^|/)pyproject\.toml$|(^|/)(uv\.lock|package-lock\.json"
+    r"|pnpm-lock\.yaml|poetry\.lock)$|\.example$|(^|/)[^/]*\.example\.[^/]+$"
+)
+_GROUP = re.compile(r"(?<![\w])([A-Z]): ((?:\d+\.\d+[a-z]?(?:, )?)+)")
+_CITE = re.compile(r"`((?:\.\./)?[\w./-]+\.[A-Za-z]\w*):(\d+)(?:-(\d+))?`")
+_PATH = re.compile(r"`([^`]+)`(.*)")
+
+
+def lint(text: str, root: Path) -> list[str]:
+    """Chequeos mecánicos del PRD; cada hallazgo lleva la línea del PRD. Lista vacía = limpio.
+
+    Lo que un script puede probar no se le pide a un revisor: rutas, citas, marcas de task,
+    dependencias declaradas y las cuatro condiciones de los grupos paralelos.
+    """
+
+    found: list[str] = []
+    phases: list[dict[str, object]] = []
+    tasks: dict[str, dict[str, object]] = {}
+    task: dict[str, object] | None = None
+    for n, line in enumerate(text.splitlines(), 1):
+        for m in _CITE.finditer(line):
+            path, end = root / m[1], int(m[3] or m[2])
+            if not path.is_file():
+                found.append(f"L{n} cita: {m[1]} no existe (usa la ruta desde la raíz del repo)")
+            elif end > len(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+                found.append(f"L{n} cita: {m[1]} no tiene la línea {end}")
+        if m := _PHASE.match(line):
+            phases.append({"id": m[1], "line": n, "groups": None, "dod": False, "tasks": []})
+            task = None
+        elif not phases:
+            continue
+        elif m := _TASK.match(line):
+            task = {"id": m[2], "phase": phases[-1]["id"], "line": n, "done": m[1] != " ",
+                    "files": None, "deps": None}
+            tasks[m[2]] = task
+            phases[-1]["tasks"].append(m[2])  # type: ignore[attr-defined]
+        elif (m := _SUB.match(line)) and task:
+            values = [v.strip() for v in m[2].split(",") if v.strip().lower() != "none"]
+            task["files" if m[1] == "Files" else "deps"] = values
+        elif m := _GROUPS.match(line):
+            phases[-1]["groups"] = (n, m[1].strip())
+            task = None
+        elif line.startswith("- **Definition of Done"):
+            phases[-1]["dod"] = True
+            task = None
+        elif line.startswith("- **"):
+            task = None
+
+    if not phases:
+        return ["PRD: no hay ninguna `### Phase N: …`"]
+    order = {str(p["id"]): i for i, p in enumerate(phases)}
+    created = {m[1] for t in tasks.values() for raw in t["files"] or []  # type: ignore[attr-defined]
+               if (m := _PATH.match(raw)) and "(new)" in m[2]}
+    paths: dict[str, set[str]] = {}
+    for t in tasks.values():
+        where = f"L{t['line']} task {t['id']}"
+        if t["files"] is None:
+            found.append(f"{where}: falta `- Files:`")
+        if t["deps"] is None:
+            found.append(f"{where}: falta `- Depends on:`")
+        paths[str(t["id"])] = set()
+        for raw in t["files"] or []:  # type: ignore[attr-defined]
+            if not (m := _PATH.match(raw)):
+                found.append(f"{where}: `Files:` sin ruta entre comillas invertidas: {raw}")
+                continue
+            paths[str(t["id"])].add(m[1])
+            if not t["done"] and m[1] not in created and not (root / m[1]).exists():
+                found.append(f"{where}: {m[1]} no existe y ninguna task lo marca `(new)`")
+        for dep in t["deps"] or []:  # type: ignore[attr-defined]
+            if dep not in tasks:
+                found.append(f"{where}: depende de {dep}, que no existe")
+            elif order[str(tasks[dep]["phase"])] > order[str(t["phase"])]:
+                found.append(f"{where}: depende de {dep}, de una Phase posterior")
+            elif dep == t["id"]:
+                found.append(f"{where}: depende de sí misma")
+
+    def upstream(tid: str, seen: set[str]) -> set[str]:
+        for dep in tasks[tid]["deps"] or []:  # type: ignore[attr-defined]
+            if dep in tasks and dep not in seen:
+                seen.add(dep)
+                upstream(dep, seen)
+        return seen
+
+    for p in phases:
+        where = f"L{p['line']} Phase {p['id']}"
+        if not p["dod"]:
+            found.append(f"{where}: falta `- **Definition of Done (DoD):**`")
+        if p["groups"] is None:
+            found.append(f"{where}: falta `- **Parallel Groups:**`")
+            continue
+        line_no, groups = p["groups"]  # type: ignore[misc]
+        for label, ids_text in _GROUP.findall(groups):
+            ids = [i.strip() for i in ids_text.split(",") if i.strip()]
+            gwhere = f"L{line_no} Phase {p['id']} grupo {label}"
+            for tid in ids:
+                if tid not in p["tasks"]:  # type: ignore[operator]
+                    found.append(f"{gwhere}: {tid} no es una task de esta Phase")
+                    continue
+                for path in sorted(paths[tid]):
+                    if _HOT.search(path):
+                        found.append(f"{gwhere}: {tid} toca el archivo caliente {path}")
+                    if path.startswith("ui/"):
+                        found.append(f"{gwhere}: {tid} toca ui/ ({path})")
+            for i, a in enumerate(ids):
+                for b in ids[i + 1 :]:
+                    if a not in tasks or b not in tasks:
+                        continue
+                    if shared := paths[a] & paths[b]:
+                        found.append(f"{gwhere}: {a} y {b} comparten {', '.join(sorted(shared))}")
+                    if b in upstream(a, set()) or a in upstream(b, set()):
+                        found.append(f"{gwhere}: {a} y {b} dependen una de la otra")
+    return found
+
+
+_SPEC_SECTIONS = (
+    "Goal", "Reuse Inventory", "Implementation Steps", "Edge Cases", "Testing Plan",
+    "Files this change may touch", "Registro de supuestos",
+)
+
+
+def lint_spec(text: str, root: Path) -> list[str]:
+    """Chequeos mecánicos de un spec de /exe; cada hallazgo lleva la línea del spec."""
+
+    found: list[str] = []
+    seen: dict[str, int] = {}
+    section = ""
+    paths = rows = 0
+    for n, line in enumerate(text.splitlines(), 1):
+        for m in _CITE.finditer(line):
+            path, end = root / m[1], int(m[3] or m[2])
+            if not path.is_file():
+                found.append(f"L{n} cita: {m[1]} no existe (usa la ruta desde la raíz del repo)")
+            elif end > len(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+                found.append(f"L{n} cita: {m[1]} no tiene la línea {end}")
+        if line.startswith("## "):
+            section = next((s for s in _SPEC_SECTIONS if line[3:].startswith(s)), "")
+            seen[section] = n
+        elif section == "Files this change may touch" and line.startswith("- "):
+            if not (m := _PATH.match(line[2:])):
+                found.append(f"L{n} boundary: falta la ruta entre comillas invertidas")
+                continue
+            paths += 1
+            if "(new)" not in m[2] and not (root / m[1]).exists():
+                found.append(f"L{n} boundary: {m[1]} no existe y no está marcado `(new)`")
+        elif section == "Registro de supuestos" and line.startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) < 4 or not cells[0][:1].isdigit():
+                continue
+            rows += 1
+            if cells[-2] in ("", "-", "—") and "ABIERTO" not in cells[-1]:
+                found.append(f"L{n} supuesto {cells[0]}: sin fuente y no está ABIERTO")
+    found += [f"spec: falta la sección `## {s}`" for s in _SPEC_SECTIONS if s not in seen]
+    if "Files this change may touch" in seen and not paths:
+        found.append("spec: `Files this change may touch` no lista ningún archivo")
+    if "Registro de supuestos" in seen and not rows:
+        found.append("spec: el Registro de supuestos está vacío")
+    return found
+
+
 def add_note(flow: Flow, scope: str, kind: str, text: str) -> Note:
     if scope != "feature":
         find(flow, "task" if "." in scope else "phase", scope)
@@ -346,6 +523,17 @@ def main(argv: list[str]) -> int:
     p.add_argument("rest", nargs="+")
     p.add_argument("--scope", default="feature")
     p.add_argument("--kind", default="anotacion")
+    p = sub.add_parser("lint")
+    p.add_argument("prd")
+    p = sub.add_parser("lint-spec")
+    p.add_argument("spec")
+    p = sub.add_parser("review")
+    p.add_argument("feature")
+    p.add_argument("--task")
+    p.add_argument("round", type=int)
+    p.add_argument("--bloqueantes", type=int, required=True)
+    p.add_argument("--menores", type=int, required=True)
+    p.add_argument("--nits", type=int, required=True)
     p = sub.add_parser("show")
     p.add_argument("feature")
     sub.add_parser("list")
@@ -388,6 +576,22 @@ def main(argv: list[str]) -> int:
                     raise FlowError("note close: se esperaba <id> aplicada|descartada")
                 else:
                     close_note(flow, int(args.rest[0]), args.rest[1])
+        elif args.cmd == "lint":
+            findings = lint((root / args.prd).read_text(encoding="utf-8"), root)
+            print("\n".join(findings) or "LIMPIO")
+            return 1 if findings else 0
+        elif args.cmd == "lint-spec":
+            findings = lint_spec((root / args.spec).read_text(encoding="utf-8"), root)
+            print("\n".join(findings) or "LIMPIO")
+            return 1 if findings else 0
+        elif args.cmd == "review":
+            with opened(root, args.feature) as flow:
+                if args.task:
+                    find(flow, "task", args.task)
+                flow.reviews.append(
+                    Review(task=args.task, at=now(), round=args.round, bloqueantes=args.bloqueantes,
+                              menores=args.menores, nits=args.nits)
+                )
         elif args.cmd == "show":
             print(load(root, args.feature).model_dump_json())
         else:

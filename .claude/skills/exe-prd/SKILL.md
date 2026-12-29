@@ -18,8 +18,8 @@ plantilla, las etiquetas (`### Phase N:`, `- **Description:**`, `- **QA Testing 
 2. **Paso A — Marcas de paralelismo** (abajo).
 3. **Paso B — Rectificación independiente** (abajo).
 4. Sigue con sus Stages 5 y 6 (revisión con el usuario y guardado). En el resumen al usuario,
-   junto a las Open Questions, muestra los grupos paralelos por Phase y lo que corrigió el
-   rectificador. Al final, si el proyecto sincroniza PRDs con un tablero de tareas, ofrécelo; después ofrece **`/exe`** (no `/next`).
+   junto a las Open Questions, muestra los grupos paralelos por Phase, lo que corrigió el
+   rectificador y los hallazgos por round (bloqueantes · menores · nits). Al final, si el proyecto sincroniza PRDs con un tablero de tareas, ofrécelo; después ofrece **`/exe`** (no `/next`).
 5. **Paso C — Estado en `flow.yaml`** (abajo), justo después de guardar el PRD.
 
 Como el spec de cada task ya no pasa por revisión humana en `/exe`, este PRD es el último
@@ -68,24 +68,91 @@ spec antes de lanzar nada en paralelo.
 
 ## Paso B — Rectificación independiente
 
-Quien escribió el PRD no lo valida. Lanza **un subagente nuevo** (`general-purpose`, solo
-lectura) con la ruta del borrador y este encargo, literal:
+Meta: **el round 1 cierra todo, el round 2 solo confirma, el round 3 casi nunca ocurre.** Para
+eso, lo mecánico lo prueba un script, el round 1 es exhaustivo y el criterio de salida son los
+bloqueantes, no "cero hallazgos".
+
+### B.0 — Lint (no cuenta como round)
+
+```bash
+flow lint docs/prds/<feature>/prd.md
+```
+
+Revisa rutas de `Files:` (existen o alguna task las marca `(new)`), citas `ruta:línea` (el
+archivo existe desde la raíz del repo y tiene esa línea), `Files:` / `Depends on:` en cada
+task, dependencias hacia tasks inexistentes o de Phases posteriores, DoD y `Parallel Groups:`
+en cada Phase, y las cuatro condiciones de cada grupo paralelo. Corrige hasta que diga
+`LIMPIO`. **Ningún revisor arranca con el lint en rojo**, y a ningún revisor se le pide lo
+que el lint ya prueba.
+
+### Severidad (la misma para todos los rounds)
+
+- **BLOQUEANTE** — `/exe` o el implementador fallaría o construiría algo distinto: una
+  afirmación sobre el código que es falsa, una dependencia semántica sin declarar (símbolo,
+  tabla, evento, endpoint), un grupo paralelo con dependencia semántica, una task cuyos `Files:`
+  no incluyen un caller o test que su cambio rompe, un DoD que no se puede comprobar, un Goal
+  sin task que lo cubra, una regla de negocio que queda a criterio del autor del spec.
+- **MENOR** — impreciso, pero el spec de `/exe` lo resuelve sin decidir nada de negocio.
+- **NIT** — redacción o estilo.
+
+Un hallazgo sin `archivo:línea` de evidencia no cuenta.
+
+### B.1 — Round 1: exhaustivo, tres revisores en paralelo
+
+Lanza **tres subagentes nuevos** (`general-purpose`, solo lectura) **en un solo mensaje**, uno
+por dimensión. Cada prompt lleva la ruta del PRD, la sección **Severidad** de arriba copiada
+literal, y:
 
 > Verifica este PRD contra el código. No confíes en lo que el PRD afirma: abre los archivos.
-> Todo hallazgo lleva archivo y línea; sin eso no cuenta. No edites nada. Comprueba:
-> 1. Cada ruta y cada `file:line` citado existe y dice lo que el PRD afirma, o está marcado `(new)`.
-> 2. Cada task tiene `Files:` y `Depends on:`, y sus `Files:` cubren lo que la task describe
->    (busca callers, tests y exports que el cambio obliga a tocar y no están listados).
-> 3. Los `Depends on:` están completos: ninguna task usa algo que crea otra sin declararlo.
-> 4. Cada `Parallel Groups:` cumple las cuatro condiciones de `~/.claude/skills/exe-prd/SKILL.md`
->    § Paso A. Un grupo que no las cumple es un hallazgo bloqueante.
-> 5. Ninguna Phase depende de una Phase posterior, y cada DoD es un comando o aserción comprobable.
-> Devuelve `LIMPIO` o una tabla: # · Severidad · Sección del PRD · Archivo:línea · Qué está mal.
+> `flow lint` ya pasó: no reportes rutas, citas, marcas faltantes ni las condiciones
+> mecánicas de los grupos. No edites nada. Revisa **todo** el PRD en tu dimensión en esta
+> pasada: no habrá otra para encontrar lo que dejes. Devuelve `LIMPIO` o una tabla:
+> # · Severidad · Clase · Sección del PRD · Archivo:línea · Qué está mal.
+> `Clase` es una etiqueta corta del tipo de error (p. ej. `files-sin-caller`), para corregir
+> el mismo error en todo el PRD.
 
-Corrige el PRD con los hallazgos y lanza **otro subagente nuevo** (nunca el mismo, nunca le
-digas que es el segundo round ni qué se corrigió). Limpio = un round sin hallazgos.
-**Tope: 3 rounds.** Si se agota, no lo escondas: presenta el PRD al usuario con los hallazgos
-vivos al principio del resumen.
+Dimensiones:
+
+1. **Código.** Cada afirmación sobre lo que el código hace hoy es cierta. Para cada símbolo
+   que una task borra, renombra o cambia de firma, busca sus usos (`grep`) y confirma que
+   esos archivos están en `Files:` de alguna task. Solo esos símbolos: no audites el repo.
+2. **Dependencias y paralelismo.** Cada `Depends on:` está completo: ninguna task usa algo
+   que crea otra sin declararlo. Ningún grupo de `Parallel Groups:` tiene una dependencia
+   semántica entre sus tasks.
+3. **Plan.** Cada Phase deja el sistema funcionando, ninguna usa algo de una Phase
+   posterior, cada DoD es un comando o aserción comprobable, cada Goal tiene una task, ningún
+   Non-Goal se viola, y no queda ninguna regla de negocio sin decidir.
+
+Corrige así: **cada BLOQUEANTE y cada MENOR, y por cada `Clase` barre todo el PRD** buscando
+el mismo error donde nadie lo reportó. Los NIT se corrigen si cuestan una línea; si no, van
+al resumen. Vuelve a correr `flow lint`. Registra el round:
+`flow review <feature> 1 --bloqueantes n --menores n --nits n`.
+
+Si el round 1 no tuvo bloqueantes y el lint sigue `LIMPIO`, **termina aquí**: no hace falta
+round 2.
+
+### B.2 — Round 2: verificar, no volver a revisar
+
+Antes de corregir el round 1, guarda una copia del PRD en el scratchpad. Después lanza **un
+subagente nuevo** con el PRD, `diff -u <copia> <prd>` y la tabla de hallazgos del round 1:
+
+> 1. Para cada hallazgo de la tabla, di `CERRADO` o `ABIERTO`, con archivo:línea.
+> 2. Revisa cada parte del diff: ¿alguna corrección introdujo un error nuevo?
+> 3. Lee el PRD completo y reporta **solo BLOQUEANTES** (la sección **Severidad**, copiada literal en el prompt). Los menores y
+>    nits no se reportan en este round.
+
+Esto rompe a propósito el "nunca le digas qué se corrigió": ese anti-anclaje es lo que hacía
+que cada round encontrara cosas nuevas y el loop no cerrara. La lectura completa del punto 3
+mantiene la independencia donde importa: en los bloqueantes.
+
+Sin bloqueantes ni hallazgos `ABIERTO` → **listo**. Registra el round con `flow review`.
+
+### B.3 — Round 3: solo si el round 2 encontró bloqueantes
+
+Mismo encargo que el round 2, con la tabla del round 2. Si después de corregir quedan
+bloqueantes, no lo escondas: presenta el PRD al usuario con los hallazgos vivos al principio
+del resumen. Un round 3 casi siempre significa que el PRD es demasiado grande o tiene una
+decisión de diseño abierta: dilo así.
 
 Un hallazgo que solo se resuelve con una decisión de negocio no lo decides tú: va a la
 entrevista (o a **Open Questions** si depende de alguien fuera de la conversación).

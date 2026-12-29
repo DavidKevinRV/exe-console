@@ -135,3 +135,74 @@ def test_quick_mode_is_one_task_and_init_never_overwrites(tmp_path: Path) -> Non
     assert run(tmp_path, "init", "../evil", "--mode", "quick") == 1
     assert run(tmp_path, "set", "fix-x", "feature", "in_progress") == 0
     assert [t.id for t in f.load(tmp_path, "fix-x").phases[0].tasks] == ["1.1"]
+
+
+LINT_PRD = """### Phase 1: Base
+
+- **Tasks:**
+  - [ ] Task 1.1: Modelo.
+    - Files: `src/m.py` (new), `pyproject.toml`
+    - Depends on: none
+  - [ ] Task 1.2: Usa el modelo.
+    - Files: `src/m.py`, `src/x.py`
+    - Depends on: 1.1, 2.1
+  - [ ] Task 1.3: Sin marcas.
+- **Parallel Groups:** A: 1.1, 1.2
+- **Definition of Done (DoD):**
+  - [ ] `pytest` pasa; ver `src/real.py:2` y `src/real.py:9`.
+
+### Phase 2: Después
+
+- **Tasks:**
+  - [ ] Task 2.1: Otra.
+    - Files: `src/m.py`
+    - Depends on: 1.1
+"""
+
+
+def test_lint_reports_every_mechanical_defect_with_its_prd_line(tmp_path: Path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "real.py").write_text("a\nb\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").touch()
+    findings = f.lint(LINT_PRD, tmp_path)
+    expected = [
+        "L13 cita: src/real.py no tiene la línea 9",
+        "L7 task 1.2: src/x.py no existe y ninguna task lo marca `(new)`",
+        "L7 task 1.2: depende de 2.1, de una Phase posterior",
+        "L10 task 1.3: falta `- Files:`",
+        "L10 task 1.3: falta `- Depends on:`",
+        "L11 Phase 1 grupo A: 1.1 toca el archivo caliente pyproject.toml",
+        "L11 Phase 1 grupo A: 1.1 y 1.2 comparten src/m.py",
+        "L11 Phase 1 grupo A: 1.1 y 1.2 dependen una de la otra",
+        "L15 Phase 2: falta `- **Definition of Done (DoD):**`",
+        "L15 Phase 2: falta `- **Parallel Groups:**`",
+    ]
+    assert findings == expected
+    (tmp_path / "prd.md").write_text(LINT_PRD, encoding="utf-8")
+    assert run(tmp_path, "lint", "prd.md") == 1
+
+
+def test_lint_spec_reports_missing_sections_bad_boundary_and_unsourced_assumptions(
+    root: Path,
+) -> None:
+    spec = """## Goal
+## Reuse Inventory
+## Implementation Steps
+## Edge Cases / Error Handling
+## Files this change may touch
+- `nope.py`
+- `ok.py` (new)
+## Registro de supuestos
+| # | Supuesto | Fuente | Estado |
+|---|---|---|---|
+| 1 | a | — | trazado |
+| 2 | b | — | **ABIERTO** |
+"""
+    assert f.lint_spec(spec, root) == [
+        "L6 boundary: nope.py no existe y no está marcado `(new)`",
+        "L11 supuesto 1: sin fuente y no está ABIERTO",
+        "spec: falta la sección `## Testing Plan`",
+    ]
+    assert run(root, "review", "demo", "1", "--task", "2.1", "--bloqueantes", "0",
+               "--menores", "1", "--nits", "0") == 0
+    assert f.load(root, "demo").reviews[0].task == "2.1"
