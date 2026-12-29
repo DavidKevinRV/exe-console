@@ -99,27 +99,74 @@ listo para revisión: `set $1 phase <n> reviewing`.
 
 ## 3 · Revisión del arquitecto — reemplaza la aprobación humana
 
-Por cada spec, loop con **tope de 3 rounds**:
+Meta: **el round 1 cierra todo, el round 2 solo confirma, el round 3 casi nunca ocurre.**
 
-1. Lanza `sdd-hexagon-auditor` en modo **plan** sobre el spec. Si el spec crea piezas que hay
-   que conectar (puerto, adaptador, use case, ruta, consumidor), lanza además
-   `sdd-wiring-auditor`, en el mismo mensaje. Cada uno es su propio subagente, **nuevo en cada
-   round**. El prompt lleva la ruta del spec, la task del PRD y, literal:
-   - "Eres el Arquitecto de Software que da el VoBo a este spec. Contrástalo con la task del
-     PRD (¿hace todo lo que pide y nada más?) y con las reglas de `.claude/CLAUDE.md` y
-     `~/.claude/sdd/CONSTITUTION.md`."
-   - "Otro reviewer está revisando este plan independientemente de ti."
-   - "Verifica contra el código directamente. No confíes en lo que el plan afirma."
-   - "Todo hallazgo lleva archivo y línea."
-   - Solo en el round que esperas sea el último: el encargo de **caza de supuestos no
-     declarados** de `~/.claude/sdd/25-open-questions.md`.
+### 3.0 — Antes del primer reviewer (no cuenta como round)
 
-   Nunca les digas qué round es ni qué se corrigió. Revisan el spec completo.
-2. Sin hallazgos → **VoBo**. Anótalo en el spec (`## Historial de review`: round, reviewer,
-   hallazgo, resolución).
-3. Con hallazgos → corrige el spec y repite.
-4. Tope agotado → **para** y escala con los hallazgos vivos (archivo y línea) y opciones
-   concretas. Tres rounds sin converger es un desacuerdo de diseño: decide el usuario.
+1. `flow lint-spec <ruta del spec>` hasta que diga `LIMPIO`: secciones, citas (la ruta se
+   escribe **completa desde la raíz del repo**, p. ej. `src/app/service.py:10`),
+   boundary y supuestos con fuente. Ningún reviewer arranca con el lint en rojo.
+2. Relee el spec con estas preguntas; son lo que más rounds ha costado:
+   - ¿Cada cosa que elegiste y que ni el PRD ni el código determinan está en el Registro de
+     supuestos? (defaults, orden, repetidos, vacíos, `None`, errores que se lanzan, campos de
+     más, tipos).
+   - ¿Cada comportamiento de Edge Cases y cada `raise` tiene un caso en el Testing Plan?
+   - ¿El Testing Plan corre la suite completa, `ruff` y `mypy`?
+   - ¿Cada cita apunta a las líneas que dicen lo que afirmas? El lint solo prueba que existen.
+
+### Severidad (manda sobre la que traiga la definición del auditor)
+
+- **BLOQUEANTE** — se construiría algo incorrecto o distinto de la task: falta o sobra
+  comportamiento, rompe arquitectura o CONSTITUTION, el plan se apoya en algo falso del código,
+  una pieza queda sin cablear, o un supuesto no registrado que cambia el comportamiento
+  observable o un contrato.
+- **MENOR** — supuesto no registrado sin efecto observable, caso de prueba que falta para algo
+  ya decidido, cita corrida.
+- **NIT** — redacción.
+
+### 3.1 — Round 1: exhaustivo
+
+Lanza `sdd-hexagon-auditor` en modo **plan**; si el spec crea piezas que hay que conectar
+(puerto, adaptador, use case, ruta, consumidor), lanza además `sdd-wiring-auditor` en el mismo
+mensaje. Subagentes nuevos. El prompt lleva la ruta del spec, la task del PRD, la sección
+**Severidad** copiada literal y:
+
+- "Eres el Arquitecto de Software que da el VoBo a este spec. Contrástalo con la task del PRD
+  (¿hace todo lo que pide y nada más?), `.claude/CLAUDE.md` y `~/.claude/sdd/CONSTITUTION.md`."
+- "Otro reviewer está revisando este plan independientemente de ti."
+- "Verifica contra el código. No confíes en el plan. Todo hallazgo lleva archivo y línea."
+- "`flow lint-spec` ya pasó: no reportes secciones ni citas inexistentes."
+- "Revisa todo en esta pasada: no habrá otra para encontrar lo que dejes. Cada hallazgo lleva
+  una `Clase` (etiqueta corta del tipo de error)."
+- El encargo de **caza de supuestos no declarados** de `~/.claude/sdd/25-open-questions.md`
+  (al auditor hexagonal).
+
+Corrige **todos los BLOQUEANTES y MENORES, y por cada `Clase` barre el spec entero** (y los
+otros specs del mismo grupo) buscando el mismo error. Vuelve a correr `flow lint-spec`.
+Registra: `flow review $1 1 --task <id> --bloqueantes n --menores n --nits n`.
+
+**Sin bloqueantes → VoBo.** Los menores se corrigen y no abren otro round.
+
+### 3.2 — Round 2: verificar (solo si el round 1 tuvo bloqueantes)
+
+Antes de corregir el round 1, copia el spec al scratchpad. Reviewer nuevo (solo los que
+reportaron bloqueantes) con el spec, `diff -u <copia> <spec>` y la tabla del round 1:
+
+> 1. Cada hallazgo: `CERRADO` o `ABIERTO`, con archivo:línea.
+> 2. ¿Alguna corrección introdujo un error nuevo?
+> 3. Lee el spec completo y reporta **solo BLOQUEANTES**. Menores y nits no se reportan.
+
+Aquí sí se le dice qué se corrigió: sin eso cada round encuentra cosas nuevas y no cierra.
+Registra el round. Sin bloqueantes ni `ABIERTO` → **VoBo**.
+
+### 3.3 — Round 3 y tope
+
+Solo si el round 2 dejó bloqueantes; mismo encargo. Si quedan bloqueantes → **para** y escala
+con los hallazgos vivos (archivo y línea) y opciones concretas: es un desacuerdo de diseño y
+decide el usuario.
+
+En cada round anota en el spec `## Historial de review`: round, reviewer, severidad, hallazgo,
+resolución.
 
 ### Cuándo sí se llama al usuario
 
