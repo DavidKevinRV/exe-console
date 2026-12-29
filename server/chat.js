@@ -90,6 +90,8 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
   let chosen = initialModel // el elegido en este chat
   let context = null // { total, max, percentage }
   let costUSD = 0 // acumulado de la sesión; con suscripción es el equivalente en API
+  let inventory = null // lo que cargó la sesión: { skills, mcp, plugins }
+  let cache = null // % de la entrada del último turno que salió de la caché de prompts
   const tasks = new Map() // subagentes y comandos en segundo plano que siguen vivos
   const limits = {} // ventana del plan -> { utilization, resetsAt, status }
   let reading = false
@@ -126,7 +128,7 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
     broadcast({ t: 'item', agent: key, item })
   }
   const byTask = (taskId) => [...agents.values()].find((a) => a.info.taskId === taskId)?.info
-  const metrics = () => ({ model, context, costUSD, status, tasks: [...tasks.values()], limits })
+  const metrics = () => ({ model, context, costUSD, status, tasks: [...tasks.values()], limits, inventory, cache })
   const publish = () => onMetrics(metrics())
   const sendStatus = () => broadcast({ t: 'status', status, alive, activity, startedAt })
   function progress(phase, tool = null) {
@@ -336,6 +338,7 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
     }
     if (onSystem(msg)) return
     if (msg.parent_tool_use_id) return onAgentMessage(msg)
+    if (msg.subtype === 'init') inventory = { skills: msg.skills?.length ?? 0, mcp: msg.mcp_servers?.length ?? 0, plugins: msg.plugins?.length ?? 0 }
     if (msg.type === 'assistant' || msg.type === 'result' || msg.subtype === 'init') readContext()
     if (msg.type === 'stream_event') {
       const { event } = msg
@@ -367,6 +370,9 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
       put({ id: `local-${++seq}`, kind: 'assistant', text: msg.content })
     } else if (msg.type === 'result') {
       costUSD = msg.total_cost_usd ?? costUSD
+      const u = msg.usage ?? {}
+      const input = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
+      if (input) cache = ((u.cache_read_input_tokens ?? 0) / input) * 100
       if (msg.is_error) put({ id: `error-${++seq}`, kind: 'error', text: msg.result || msg.errors?.join('\n') || msg.subtype })
       if (status !== 'idle' && !interrupted && handoff?.phase !== 'writing') {
         notice(msg.is_error ? 'error' : 'finished', msg.result || msg.errors?.[0])

@@ -309,7 +309,7 @@
       {/if}
       {#each data.sessions as s (s.id)}
         {#if s.agent === 'chat'}
-          <Chat id={s.id} repo={s.repo} active={s.id === active} onquit={() => closeSession(s.id)} bind:this={terms[s.id]} bind:busy={busy[s.id]} />
+          <Chat id={s.id} repo={s.repo} metrics={s.metrics} active={s.id === active} onquit={() => closeSession(s.id)} bind:this={terms[s.id]} bind:busy={busy[s.id]} />
         {:else}
           <Terminal id={s.id} active={s.id === active} bind:this={terms[s.id]} />
         {/if}

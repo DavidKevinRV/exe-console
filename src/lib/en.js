@@ -65,6 +65,7 @@ export const en = {
   "Consultando a Claude": "Asking Claude",
   "Consultando…": "Fetching…",
   "Contexto": "Context",
+  "Estado de la sesión": "Session status",
   "Contexto usado": "Context used",
   "Contexto: abre o selecciona un chat": "Context: open or select a chat",
   "Contexto: sin dato aún": "Context: no data yet",
