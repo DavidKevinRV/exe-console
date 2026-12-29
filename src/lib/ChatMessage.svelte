@@ -43,6 +43,7 @@
   .user { padding: 8px 11px; border-radius: 10px; background: var(--raised); }
   .user:not(.wide) { margin-left: 15%; }
   p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .message :global(a) { color: var(--accent); text-underline-offset: 2px; }
   .message > :global(* + *) { margin-top: 10px; }
   .scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
   .scroll:focus-visible { outline: 2px solid var(--accent); }

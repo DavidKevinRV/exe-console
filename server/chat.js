@@ -1,5 +1,6 @@
 // Una conversación con Claude (Agent SDK). El estado vive aquí: al recargar la página
 // se repite completo, incluidas las preguntas y permisos sin responder.
+import { execFile } from 'node:child_process'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { finishHandoff, handoffFile, handoffPrompt } from './relay.js'
 
@@ -14,6 +15,39 @@ export function describe(name, input) {
   return JSON.stringify(input, null, 2)
 }
 
+const BASH_TIMEOUT = 120_000 // un `!comando` que no termina (un servidor, un watch) se corta aquí
+const BASH_MAX = 30_000 // caracteres de salida que se guardan: Claude los lee en su siguiente turno
+const clip = (s) => (s.length > BASH_MAX ? `${s.slice(0, BASH_MAX)}\n[… salida recortada]` : s)
+const BASH_BLOCK = /<bash-input>[\s\S]*?<\/bash-input>\s*(<bash-stdout>[\s\S]*?<\/bash-stdout>)?\s*(<bash-stderr>[\s\S]*?<\/bash-stderr>)?\s*(<bash-exit-code>\d+<\/bash-exit-code>)?/g
+
+/** Corre un `!comando` del chat en la shell del usuario, en la carpeta del repo. Nunca rechaza. */
+function runShell(command, cwd) {
+  return new Promise((resolve) =>
+    execFile(process.env.SHELL || '/bin/zsh', ['-lc', command], { cwd, timeout: BASH_TIMEOUT, maxBuffer: 8 << 20 }, (err, stdout, stderr) =>
+      resolve({
+        stdout: String(stdout),
+        stderr: err?.killed ? `${stderr}\n[detenido a los ${BASH_TIMEOUT / 1000} s]` : String(stderr || (err && !Number.isInteger(err.code) ? err.message : '')),
+        code: err ? (Number.isInteger(err.code) ? err.code : 1) : 0,
+      }),
+    ),
+  )
+}
+
+/** `!comando` como lo guarda Claude Code (modo bash): entra a la conversación y Claude lo ve en su siguiente turno. */
+export const bashTranscript = ({ command, stdout, stderr, code }) =>
+  `<bash-input>${command}</bash-input>\n<bash-stdout>${clip(stdout)}</bash-stdout><bash-stderr>${clip(stderr)}</bash-stderr>` +
+  (code ? `<bash-exit-code>${code}</bash-exit-code>` : '')
+
+/** Texto guardado -> elemento visible del `!comando`; null si no hay ninguno. */
+export function bashItem(id, text) {
+  const command = /<bash-input>([\s\S]*?)<\/bash-input>/.exec(text)?.[1]
+  if (command === undefined) return null
+  const tag = (name) => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text)?.[1] ?? ''
+  const code = Number(tag('bash-exit-code') || 0)
+  const output = [tag('bash-stdout'), tag('bash-stderr')].map((s) => s.trimEnd()).filter(Boolean).join('\n')
+  return { id, kind: 'tool', name: 'Bash', mine: true, detail: command, result: output || '(sin salida)', state: code ? 'error' : 'ok' }
+}
+
 const textOf = (content) =>
   typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('')
 
@@ -25,7 +59,8 @@ const HISTORY_MAX = 400 // elementos que se repiten al retomar una conversación
 /** Texto guardado de un mensaje del usuario -> lo que se muestra; '' si es ruido interno. */
 export function userText(content) {
   const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : (content ?? [])
-  const text = blocks.map((b) => (b.type === 'text' ? b.text : b.type === 'image' ? '[imagen]' : '')).join('\n').trim()
+  // un `!comando` se muestra aparte (bashItem), no como mensaje
+  const text = blocks.map((b) => (b.type === 'text' ? b.text : b.type === 'image' ? '[imagen]' : '')).join('\n').replace(BASH_BLOCK, '').trim()
   const command = /<command-name>\/?([^<]*)<\/command-name>/.exec(text)?.[1]
   if (command) return `/${command} ${/<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1] ?? ''}`.trim()
   return /^<(task-notification|local-command-|system-reminder)/.test(text) ? '' : text
@@ -33,7 +68,7 @@ export function userText(content) {
 
 /** relay: { at, dir, onRelay } — al pasar `at` tokens, deja un resumen en `dir` y onRelay abre el chat que sigue.
  *  relayed: { prompt, said } — este chat nace de un relevo: su primer mensaje y lo que el usuario dijo antes. */
-export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics = () => {}, onTurn = () => {}, resume, history = [], run = query, model: initialModel = DEFAULT_MODEL, relay = null, relayed = null }) {
+export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics = () => {}, onTurn = () => {}, resume, history = [], run = query, shell = runShell, model: initialModel = DEFAULT_MODEL, relay = null, relayed = null }) {
   const items = new Map() // id -> elemento visible, en orden de llegada
   const clients = new Set()
   const pending = new Map() // id -> resolve de canUseTool
@@ -209,7 +244,13 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
 
   async function* input() {
     while (!abortController.signal.aborted) {
-      while (queue.length) yield { type: 'user', message: { role: 'user', content: queue.shift() }, parent_tool_use_id: null }
+      while (queue.length) {
+        const next = queue.shift()
+        // shouldQuery false: queda en la conversación sin abrir un turno; Claude lo lee junto con tu siguiente mensaje
+        yield typeof next === 'string'
+          ? { type: 'user', message: { role: 'user', content: next }, parent_tool_use_id: null }
+          : { type: 'user', message: { role: 'user', content: next.content }, parent_tool_use_id: null, shouldQuery: false }
+      }
       await new Promise((resolve) => (wake = resolve))
     }
   }
@@ -384,6 +425,8 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
       // cada bloque se guarda aparte con el mismo message.id: el uuid evita que se pisen
       const message = { ...m.message, id: m.uuid }
       if (m.type === 'user') {
+        const bash = bashItem(`${m.uuid}:bash`, textOf(message.content))
+        if (bash) put(bash)
         const text = userText(message.content)
         if (text) put({ id: m.uuid, kind: 'user', text })
       }
@@ -500,7 +543,19 @@ export function createChat({ id, repo, onChange, onNotice = () => {}, onMetrics 
     else if (msg.t === 'send' && alive && handoff?.phase === 'writing') {
       put({ id: `note-${++seq}`, kind: 'note', text: 'Relevo en curso: tu mensaje no se envió. Escríbelo en el chat nuevo cuando abra.' })
     }
+    else if (msg.t === 'send' && alive && /^!\s*\S/.test(String(msg.text ?? ''))) runBash(String(msg.text).replace(/^!\s*/, ''))
     else if (msg.t === 'send' && alive && String(msg.text ?? '').trim()) send(String(msg.text), `user-${++seq}`)
+  }
+
+  /** `!comando`: corre en el repo sin pasar por Claude; la salida queda en la conversación para su siguiente turno. */
+  async function runBash(command) {
+    const id = `bash-${++seq}`
+    put({ id, kind: 'tool', name: 'Bash', mine: true, detail: command, state: 'running' })
+    const transcript = bashTranscript({ command, ...(await shell(command, repo)) })
+    put(bashItem(id, transcript))
+    if (!alive) return
+    queue.push({ content: transcript })
+    wake?.()
   }
 
   function send(text, itemId) {

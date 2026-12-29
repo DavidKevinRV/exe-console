@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { createChat } from './chat.js'
+import { bashItem, bashTranscript, createChat, userText } from './chat.js'
 
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
@@ -368,4 +368,35 @@ test('notifica resultados del turno, errores y subagentes sin duplicar eventos',
   await tick()
   chat.close()
   assert.deepEqual(notices, ['subagent','finished','error'])
+})
+
+test('!comando corre en el repo y su salida entra a la conversación sin abrir un turno', async () => {
+  const sent = []
+  const run = ({ prompt, options }) =>
+    (async function* () {
+      for await (const m of prompt) sent.push(m)
+      await new Promise((resolve) => options.abortController.signal.addEventListener('abort', resolve))
+    })()
+  const calls = []
+  const shell = async (command, cwd) => (calls.push([command, cwd]), { stdout: 'a.txt\n', stderr: '', code: 0 })
+  const chat = createChat({ id: 'chat-1', repo: '/r', onChange() {}, run, shell })
+  chat.receive({ t: 'send', text: '! ls' })
+  await tick()
+  await tick()
+  assert.deepEqual(calls, [['ls', '/r']])
+  const [item] = snapshot(chat).items
+  assert.deepEqual([item.kind, item.mine, item.detail, item.result, item.state], ['tool', true, 'ls', 'a.txt', 'ok'])
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].shouldQuery, false)
+  assert.match(sent[0].message.content, /<bash-input>ls<\/bash-input>/)
+  assert.equal(snapshot(chat).status, 'idle') // no despierta a Claude
+  chat.close()
+})
+
+test('al retomar, el !comando guardado se muestra como comando y no como mensaje', () => {
+  const saved = bashTranscript({ command: 'false', stdout: '', stderr: 'boom', code: 1 })
+  assert.deepEqual(bashItem('x', saved), { id: 'x', kind: 'tool', name: 'Bash', mine: true, detail: 'false', result: 'boom', state: 'error' })
+  assert.equal(userText(saved), '')
+  assert.equal(userText(`${saved}\nahora arréglalo`), 'ahora arréglalo')
+  assert.equal(bashItem('y', 'hola'), null)
 })
