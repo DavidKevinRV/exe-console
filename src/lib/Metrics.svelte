@@ -4,6 +4,15 @@
 
   let { sessions, active, onagent, repo } = $props()
 
+  let awake = $state(false)
+  $effect(() => {
+    fetch('/api/awake').then((r) => r.json()).then((s) => (awake = s.on), () => {})
+  })
+  async function toggleAwake() {
+    const res = await fetch('/api/awake', { method: 'POST', body: JSON.stringify({ on: !awake }) })
+    if (res.ok) awake = (await res.json()).on
+  }
+
   let chats = $derived(sessions.filter((s) => s.agent === 'chat' && s.alive))
   let terminals = $derived(sessions.filter((s) => s.agent !== 'chat' && s.alive).length)
   let working = $derived(chats.filter((s) => s.metrics?.status === 'working').length)
@@ -25,6 +34,8 @@
 
 <footer aria-label={t('Métricas de Claude')}>
   <Git {repo} />
+  <button class="cafe" class:on={awake} aria-pressed={awake} onclick={toggleAwake}
+    title={t(awake ? 'La Mac no se dormirá. Clic para apagar.' : 'Mantener la Mac despierta')}>☕</button>
   <span class="sep" aria-hidden="true"></span>
   <span><strong>{chats.length}</strong> {chats.length === 1 ? 'chat' : 'chats'}</span>
   <span class:hot={working}>{t('{n} trabajando', { n: working })}</span>
@@ -66,6 +77,9 @@
 <style>
   footer { overflow-x: auto; display: flex; align-items: center; gap: 14px; height: var(--bar); padding: 0 12px; border-top: 1px solid var(--border); background: var(--surface); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .spacer { flex: 1; }
+  .cafe { border: 0; background: none; padding: 2px 4px; border-radius: 6px; font-size: 14px; cursor: pointer; filter: grayscale(1); opacity: 0.5; }
+  .cafe.on { filter: none; opacity: 1; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  .cafe:focus-visible { outline: 2px solid var(--accent); }
   .sep { width: 1px; height: 16px; background: var(--border); }
   .hot { color: var(--active); }
   .wait { color: var(--wait); }

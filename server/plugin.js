@@ -1,7 +1,7 @@
 // Backend de la consola como plugin de Vite: un solo proceso, un solo puerto.
 // - /api/*  estado del flow (siempre a través de flow.py, único escritor del YAML) y sesiones
 // - /pty/:id  WebSocket hacia el pty de un agente
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -134,6 +134,7 @@ export function exeConsole(configPath = 'config.json') {
    *  @type {Map<string, any>} */
   const sessions = new Map()
   const streams = new Set() // respuestas SSE abiertas
+  let awake = null // proceso caffeinate: mientras viva, la Mac no se duerme
   let nextId = 1
 
   const emit = (event, data = {}) => {
@@ -301,6 +302,21 @@ export function exeConsole(configPath = 'config.json') {
       return
     }
     if (route === 'GET health') return json(res, 200, { ok: true })
+    if (route === 'GET awake') return json(res, 200, { on: !!awake })
+    if (route === 'POST awake') {
+      const { on } = await readBody(req)
+      if (on && !awake) {
+        // -di: ni la Mac ni la pantalla se duermen por inactividad; -w: muere si muere este proceso
+        const proc = spawn('caffeinate', ['-di', '-w', String(process.pid)], { stdio: 'ignore' })
+        proc.on('exit', () => { if (awake === proc) awake = null })
+        proc.on('error', () => { if (awake === proc) awake = null })
+        awake = proc
+      } else if (!on && awake) {
+        awake.kill()
+        awake = null
+      }
+      return json(res, 200, { on: !!awake })
+    }
     if (route === 'GET remote') return json(res, 200, devices.status())
     if (route === 'POST remote' && parts[1] === 'check') {
       await devices.check()
@@ -453,6 +469,7 @@ export function exeConsole(configPath = 'config.json') {
         for (const session of sessions.values()) session.close()
         clearInterval(poll)
         devices.close()
+        awake?.kill() // Vite reinicia en el mismo proceso: -w no lo mataría
       })
     },
   }
