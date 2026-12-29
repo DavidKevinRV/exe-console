@@ -188,6 +188,8 @@ export const en = {
   "tú": "you",
   "Comando que escribiste con !": "Command you ran with !",
   "Modo shell: corre en el repo y Claude ve la salida en su siguiente turno": "Shell mode: runs in the repo and Claude sees the output on its next turn",
+  "Bloque de código: Enter agrega una línea · ciérralo con ``` para enviar": "Code block: Enter adds a line · close it with ``` to send",
+  "Código en línea sin cerrar: ciérralo con `": "Unclosed inline code: close it with `",
   "Cambiar de rama": "Switch branch",
   "Buscar rama": "Search branch",
   "Ramas locales": "Local branches",
