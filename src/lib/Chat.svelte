@@ -6,6 +6,7 @@
   let startedAt = $state(null)
   import { onMount, tick, untrack } from 'svelte'
   import ChatMessage from './ChatMessage.svelte'
+  import { codeMarks, openCode } from './md.js'
   import { t } from './ui.svelte.js'
 
   let { id, repo, active, onquit, busy = $bindable() } = $props()
@@ -44,6 +45,7 @@
   let alive = $state(true)
   let connected = $state(false)
   let text = $state('')
+  let code = $derived(openCode(text))
   let commands = $state([])
   let models = $state([])
   let model = $state(null) // value del modelo en uso
@@ -52,7 +54,7 @@
   let hidden = $state(false) // Esc cierra la lista hasta que cambie el texto
   let picked = $state({}) // `${petición}/${índice}` -> etiquetas elegidas
   let other = $state({}) // respuesta libre o comentario al rechazar
-  let log, box, ws
+  let log, box, mirror, ws
 
   // solo mientras se escribe el nombre: "/flo", no "/flow algo"
   let matches = $derived.by(() => {
@@ -198,7 +200,8 @@
       return
     }
     if (recallSent(e)) return
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e)
+    // dentro de un bloque ``` sin cerrar, Enter agrega línea (como en Slack)
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && code !== 'triple') submit(e)
   }
 
   function choose(key, label, multi) {
@@ -451,13 +454,18 @@
         {/each}
       </div>
     {/if}
+    {#if code}<p class="code-mode">{t(code === 'triple' ? 'Bloque de código: Enter agrega una línea · ciérralo con ``` para enviar' : 'Código en línea sin cerrar: ciérralo con `')}</p>{/if}
     {#if text.startsWith('!')}<p class="bash-mode">{t('Modo shell: corre en el repo y Claude ve la salida en su siguiente turno')}</p>{/if}
-    <textarea bind:this={box} bind:value={text} onkeydown={keydown} rows="3" aria-label={t('Mensaje para Claude')} class:bash={text.startsWith('!')}
+    <div class="box">
+    <!-- Espejo detrás del textarea: pinta el fondo de los tramos `código` y ```bloques``` -->
+    <div class="mirror" class:mono={text.startsWith('!') || code === 'triple'} aria-hidden="true" bind:this={mirror}>{@html codeMarks(text)}</div>
+    <textarea bind:this={box} bind:value={text} onkeydown={keydown} onscroll={() => (mirror.scrollTop = box.scrollTop)} rows="3" aria-label={t('Mensaje para Claude')} class:bash={text.startsWith('!')} class:code={code === 'triple'}
       oninput={() => ((cursor = 0), (hidden = false), (recall = 0))} aria-controls="{id}-commands"
       aria-activedescendant={matches.length ? `${id}-cmd-${cursor}` : undefined}
       placeholder={req
         ? t(req.kind === 'ask' ? '↑↓ o número para elegir · o escribe otra respuesta · Esc omite' : '↑↓ o número para elegir · o escribe qué hacer distinto y Enter lo rechaza · Esc rechaza')
         : suggestion ? `${suggestion}  (Tab)` : t('Enter envía · Shift+Enter agrega una línea')}></textarea>
+    </div>
     <div class="row">
       {#if req}
         <button type="button" class="btn ghost" onclick={skip}>{t(req.kind === 'ask' ? 'Omitir' : 'Rechazar')} <kbd>Esc</kbd></button>
@@ -534,9 +542,15 @@
   .choices [aria-selected=true] kbd { border-color: var(--accent); color: var(--accent); }
   .row kbd { margin-left: 2px; border-color: currentColor; color: inherit; opacity: 0.7; }
   input, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; }
-  textarea { resize: none; }
+  textarea { resize: none; position: relative; background: transparent; }
+  .box { position: relative; border-radius: 8px; background: var(--bg); }
+  .mirror { position: absolute; inset: 0; padding: 8px 10px; border: 1px solid transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; color: transparent; pointer-events: none; }
+  .mirror.mono { font-family: var(--mono); }
+  .mirror :global(mark) { color: transparent; background: var(--raised); border-radius: 3px; box-shadow: 0 0 0 2px var(--raised); }
   textarea.bash { border-color: var(--wait); font-family: var(--mono); }
   .bash-mode { margin: 0 0 6px; color: var(--wait); font-size: 12px; }
+  textarea.code { font-family: var(--mono); }
+  .code-mode { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
   .mcp { border-color: var(--border); }
