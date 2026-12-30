@@ -26,6 +26,11 @@ Como el spec de cada task ya no pasa por revisión humana en `/exe`, este PRD es
 punto donde el usuario decide. Toda regla de negocio que quede a criterio del autor del spec
 es un GAP de la entrevista, no un detalle.
 
+**Tamaño de Phase:** cada Phase de `/exe` termina en un commit y un PR. Dimensiónala para un PR de
+**≤ 400 líneas** (adiciones + borrados, sin lockfiles ni archivos generados): es el umbral de "PR grande"
+de la métrica de calidad del equipo. Si una Phase pasaría de ahí, pártela en dos Phases con su propio
+entregable; nunca la partas solo para bajar el número sin que cada parte se sostenga sola.
+
 ## Paso A — Marcas de paralelismo
 
 Añade a **cada Task** dos sub-bullets, y a **cada Phase** una etiqueta nueva después de

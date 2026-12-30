@@ -367,6 +367,9 @@ Las correcciones llevan la Regla 0 y vuelven a correr los tests afectados.
 
 - Marca `[x]` cada task con su resumen de implementación y la Phase como **✅ COMPLETED**.
 - **Sin commit automático:** deja los cambios en staging y pregunta.
+- **Antes de proponer el commit:** `git diff --cached --stat`. Si pasa de **400 líneas** (sin
+  lockfiles ni generados), dilo y propón cómo partirlo en PRs que se sostengan solos. Recuerda al
+  usuario que el PR **no se mergea sin la aprobación de otra persona** y que el CI debe quedar verde.
 - Tablero: **Regla 2 — Cierre**. El ticket pasa a `CODE COMPLETE` cuando el usuario confirme
   el commit, no al cerrar la Phase.
 
