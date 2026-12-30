@@ -14,17 +14,29 @@ export function chatBlocks(text, fences = true) {
   }
 
   for (let i = 0; i < lines.length;) {
-    const fence = fences && lines[i].trim().match(/^```(.*)$/)
+    // Aceptar también el formato de pegado con dos acentos al inicio y uno al final.
+    const fence = fences && lines[i].match(/^ {0,3}(`{3,}|~{3,}|``(?=(?:markdown|md|json)\s*$))\s*(.*)$/i)
     if (fence) {
+      const [, marker, info] = fence
+      const language = info.split(/\s+/)[0].toLowerCase()
+      const markdown = language === 'markdown' || language === 'md'
+      const close = new RegExp('^ {0,3}' + marker[0] + '{' + (marker.length === 2 ? 1 : marker.length) + ',}\\s*$')
       let end = i + 1
-      while (end < lines.length && !lines[end].trimEnd().endsWith('```')) end++
-      const raw = lines.slice(i, end + 1).join('\n')
-      const body = raw.trimEnd().slice(3 + raw.indexOf('```'), -3).replace(/^(?:md|markdown)?\s*\n/i, '').trim()
-      const inner = end < lines.length ? chatBlocks(body, false) : []
-      if (inner.length === 1 && inner[0].headers) {
-        flush()
-        blocks.push(inner[0])
-      } else plain.push(raw)
+      while (end < lines.length && !close.test(lines[end])) end++
+      // Compatibilidad con tablas antiguas cuyos delimitadores tocan la primera o última fila.
+      const tableStart = !info || markdown || info.startsWith('|')
+      if (tableStart && end === lines.length) {
+        const tail = lines.findIndex((line, j) => j > i && line.trimEnd().endsWith('|' + marker))
+        if (tail > i) end = tail
+      }
+      const body = lines.slice(i + 1, end)
+      if (info.startsWith('|')) body.unshift(info)
+      if (end < lines.length && !close.test(lines[end])) body.push(lines[end].trimEnd().slice(0, -marker.length))
+      const code = body.join('\n')
+      const inner = tableStart && code.trimStart().startsWith('|') ? chatBlocks(code.trim(), false) : []
+      flush()
+      if (inner.length === 1 && inner[0].headers) blocks.push(inner[0])
+      else blocks.push({ code, language: info.startsWith('|') ? '' : language, markdown })
       i = end + 1
       continue
     }
