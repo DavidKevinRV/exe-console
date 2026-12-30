@@ -6,8 +6,8 @@ import SwiftTerm
     weak var view: ConsoleTerminal?
     var control = Modifier.off
     var alt = Modifier.off
-    var connected = false
-    var failure: String?
+    let connection = TerminalConnection()
+    @ObservationIgnored var receive: ((String, Bool) -> Void)?
     var focused = false
     var pasteRequest: String?
     var atEnd = true

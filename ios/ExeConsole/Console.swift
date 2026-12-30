@@ -37,6 +37,10 @@ final class Console {
         state = nil
         error = nil
         offline = false
+        resumeEvents()
+    }
+
+    func resumeEvents() {
         listening?.cancel()
         guard server != nil else { return }
         listening = Task { await listen() }
@@ -55,6 +59,7 @@ final class Console {
             error = nil
             offline = false
         } catch {
+            guard !Task.isCancelled, server.base == self.server?.base else { return }
             fail(error)
         }
     }
@@ -107,6 +112,11 @@ final class Console {
     private func listen() async {
         while !Task.isCancelled, let server {
             await load()
+            guard !Task.isCancelled else { return }
+            if offline {
+                try? await Task.sleep(for: .seconds(2))
+                continue
+            }
             do {
                 // El servidor emite una sola línea data por evento. Las métricas no requieren recargar flow.py.
                 var kind = ""

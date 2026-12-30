@@ -93,29 +93,49 @@ final class ChatModel {
     var error: String?
     private var task: URLSessionWebSocketTask?
 
+    private var connection: Task<Void, Never>?
+
     func open(_ server: Server, id: String) {
-        guard task == nil else { return }
-        let task = server.socket("chat/\(id)")
-        self.task = task
-        task.resume()
-        Task { await receive(task) }
+        guard connection == nil else { return }
+        connection = Task { await listen(server, id: id) }
     }
 
     func close() {
+        connection?.cancel()
+        connection = nil
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
+        connected = false
+        error = nil
     }
 
-    private func receive(_ task: URLSessionWebSocketTask) async {
-        do {
-            while true {
-                let message = try await task.receive()
-                connected = true
-                if case .string(let text) = message { apply(text) }
+    private func listen(_ server: Server, id: String) async {
+        var delay = 1
+        while !Task.isCancelled {
+            let socket = server.socket("chat/\(id)")
+            task = socket
+            socket.resume()
+            do {
+                while !Task.isCancelled {
+                    let message = try await socket.receive()
+                    // Una respuesta de la conexión anterior puede llegar al reanudar.
+                    guard !Task.isCancelled, task === socket else { return }
+                    if case .string(let text) = message { apply(text) }
+                    if connected { delay = 1 }
+                }
+            } catch {
+                guard !Task.isCancelled, task === socket else { return }
+                socket.cancel(with: .goingAway, reason: nil)
+                task = nil
+                connected = false
+                guard alive else {
+                    connection = nil
+                    return
+                }
+                self.error = "Reconectando…"
+                try? await Task.sleep(for: .seconds(delay))
+                delay = min(delay * 2, 15)
             }
-        } catch {
-            connected = false
-            if self.task === task { self.error = "Desconectado: \(error.localizedDescription)" }
         }
     }
 
@@ -143,6 +163,8 @@ final class ChatModel {
             agent.items = agent.items ?? agents[agent.id]?.items
             agents[agent.id] = agent
         case "snapshot":
+            connected = true
+            error = nil
             agents = [:]
             for agent in msg.agents ?? [] { agents[agent.id] = agent }
             items = msg.items ?? []
@@ -162,7 +184,7 @@ final class ChatModel {
     }
 
     private func post(_ msg: [String: Any]) {
-        guard let task, let data = try? JSONSerialization.data(withJSONObject: msg) else { return }
+        guard connected, let task, let data = try? JSONSerialization.data(withJSONObject: msg) else { return }
         task.send(.string(String(decoding: data, as: UTF8.self))) { _ in }
     }
 

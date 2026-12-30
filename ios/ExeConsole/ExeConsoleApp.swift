@@ -24,6 +24,8 @@ enum Pane: Hashable {
 }
 
 struct RootView: View {
+    @Environment(\.scenePhase) private var scene
+    @State private var wasInBackground = false
     @AppStorage("server") private var address = ""
     @State private var console = Console()
     @Namespace private var transitions
@@ -107,8 +109,8 @@ struct RootView: View {
                             Label("No se encuentra tu Mac", systemImage: "wifi.exclamationmark").font(.headline)
                             Text("Verifica que la VPN de Tailscale esté encendida en este iPhone.")
                                 .font(.footnote).foregroundStyle(Ink.muted)
-                            Button("Reiniciar", systemImage: "arrow.clockwise") { console.connect(console.server) }
-                                .buttonStyle(PrimaryAction())
+                            Label("Reconectando automáticamente…", systemImage: "arrow.clockwise")
+                                .font(.caption).foregroundStyle(Ink.muted)
                         }
                         .padding(.vertical, 6)
                     }
@@ -228,6 +230,13 @@ struct RootView: View {
             if case .repo(let repo) = pane { Task { await console.select(repo: repo) } }
         }
         .onAppear { console.connect(Server(address)) }
+        .onChange(of: scene) {
+            if scene == .background { wasInBackground = true }
+            if scene == .active && wasInBackground {
+                wasInBackground = false
+                console.resumeEvents()
+            }
+        }
         .onChange(of: address) { console.connect(Server(address)) }
         // QR de la Mac: execonsole://pair?server=https://<mac>.ts.net
         .onOpenURL { url in
