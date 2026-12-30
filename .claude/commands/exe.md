@@ -4,13 +4,10 @@ argument-hint: "<feature> [instrucciones extra]"
 ---
 
 Eres el **orquestador de `/exe`**. Ejecutas **la siguiente Phase incompleta** del PRD de `$1`
-de principio a fin. Es `/next` con tres cambios: el spec lo aprueba un revisor arquitecto en
-loop y no el usuario, las tasks independientes de la Phase corren en paralelo, y todo código
-se escribe con Ponytail.
-
-**Lee primero `~/.claude/commands/next.md` completo.** Sus secciones que aquí se citan como
-"igual que `/next`" aplican palabra por palabra. Donde este archivo dice otra cosa, **gana
-este archivo** — en particular, el "STOP HERE" de su Stage 3 no aplica.
+de principio a fin: spec por task, revisado por un arquitecto en loop (no por el usuario),
+tasks independientes en paralelo, todo código con Ponytail, y el ticket de Jira movido a
+`DEVELOPMENT` y `CODE COMPLETE`. Este archivo es autosuficiente: no leas ni apliques otro
+comando.
 
 - PRD: `docs/prds/$1/prd.md` (si no existe, `docs/$1/prd.md`; si tampoco, para y dilo).
 - Instrucciones extra del usuario: `$2`
@@ -33,7 +30,9 @@ de conflictos):
 
   Si ese archivo no existe, **para y avisa**: no se delega código sin Ponytail.
 - **Después del código:** `ponytail:ponytail-review` (etapa 6).
-- **Prioridad:** la de `/next` § Ponytail review, punto 3 — ante conflicto gana el proyecto.
+- **Prioridad:** si Ponytail propone quitar algo que exigen la arquitectura del proyecto, su
+  `CLAUDE.md`, `~/.claude/sdd/CONSTITUTION.md` o el spec aprobado, gana el proyecto y la
+  discrepancia se anota en el reporte final.
 
 ---
 
@@ -70,22 +69,126 @@ estado `abierta` cuyo alcance sea el feature, la Phase en curso o sus tasks.
 
 ---
 
-## 1 · Arranque — igual que `/next`
+## Regla 2 — El ticket de la Phase se mueve en Jira: `DEVELOPMENT` y `CODE COMPLETE`
 
-Aplica `/next` Stage 0 y Stage 1.2 (solo si el proyecto usa un tablero de tareas). No aplica su
-Stage 0.5.
+El tablero es cómo el equipo sabe en qué se trabaja: un ticket que salta de "por hacer" a
+"terminado" no informó a nadie.
+
+- **Ticket de la Phase:** la clave en su título (`### Phase 2 (BANKS-1423): …`). Si la lleva,
+  esta regla se ejecuta: no es opcional ni lo decides tú. Si no la lleva, no muevas nada por
+  ella y repórtalo (`Tablero: Phase <n> sin clave`).
+- **Estados:** `DEVELOPMENT` al arrancar, `CODE COMPLETE` al confirmar el commit. **Nunca**
+  `DONE` (lo decide el equipo tras QA) y nunca hacia atrás: si ya está en ese estado o más
+  adelante, no lo toques.
+- **Verifica antes de escribir:** lee el ticket en Jira y confirma que su prefijo es el del
+  proyecto aprobado y su estado actual. Usa la transición por estado destino
+  (`targetStatus`), no ids fijos.
+
+**Arranque** (§1, antes de redactar specs):
+1. **Cierre pendiente:** si la Phase anterior está en `awaiting_commit` y el usuario ya
+   confirmó su commit (o el commit existe en la rama), haz su **Cierre** ahora.
+2. **Aprobación — parada obligatoria**, como un disparador de `25-open-questions.md`; la
+   revisión del arquitecto no la sustituye. Una sola vez por sesión, nombrando proyecto,
+   tickets y movimientos: *"voy a escribir en el proyecto BANKS con tu cuenta: BANKS-1423 →
+   DEVELOPMENT ahora y → CODE COMPLETE al confirmar el commit, ¿lo apruebas?"*. Mientras
+   esperas: `flow set $1 phase <n> blocked --reason "aprobación Jira"`. Si dice que no, sigue
+   sin tocar Jira y repórtalo (`Tablero: saltado (sin aprobación)`).
+3. Con el sí, mueve el ticket a `DEVELOPMENT` y sigue sin volver a preguntar.
+
+**Cierre** (§7): cuando el usuario confirme el commit de la Phase, mueve su ticket a
+`CODE COMPLETE`. No antes: sin commit no hay código que revisar. Si el commit se confirma en
+otra invocación, lo hace el paso 1 del Arranque de esa invocación. Si el ticket sigue en "por
+hacer" al cerrar, el Arranque se saltó: dilo, no lo tapes moviéndolo directo al final.
+
+**Notion:** `/exe` no escribe en Notion. Si hubo movimientos en Jira, el reporte sugiere
+`/sync-notion`.
+
+---
+
+## 1 · Arranque
 
 La unidad de trabajo es **la Phase**: la primera con tasks `[ ]`. Lee sus tasks pendientes,
-sus `Files:` / `Depends on:` y su `- **Parallel Groups:**`. Si el PRD no trae esas marcas
-(no salió de `exe-prd`), trata la Phase como `Parallel Groups: none` y sigue.
+sus `Files:` / `Depends on:` y su `- **Parallel Groups:**`. Si el PRD no trae esas marcas, trata la Phase como `Parallel Groups: none` y sigue.
+
+Antes de redactar specs: **Regla 2 — Arranque** (cierre pendiente, aprobación y `DEVELOPMENT`).
+
+Por cada task, investiga el código: dónde debe vivir lo nuevo, con qué módulos y configuración
+interactúa y qué patrones o restricciones de arquitectura ya existen. Si una task es demasiado
+grande, propón dividirla en el PRD antes de seguir (es una parada: pregunta al usuario).
 
 → flow: `set $1 feature in_progress` (si estaba en `prd_ready`) y `set $1 phase <n> specifying`.
 
-## 2 · Spec por task — igual que `/next` Stage 1.3–1.4 y Stage 2
+## Regla 3 — Frontend
 
-Un spec por task pendiente de la Phase, en `docs/specs/`, con todas las reglas de `/next`
-Stage 2 (`reuse-first`, Reuse Inventory, pasos etiquetados) y la **Frontend Rule** si toca
-`ui/`. Cada spec añade dos secciones:
+Si una task toca `ui/` y está instalado el plugin `emil`, el frontend se diseña e implementa
+con sus skills: `emil:emil-design-eng` siempre, y además `emil:animate`,
+`emil:animation-performance`, `emil:gestures` o `emil:ask-sonner` cuando apliquen. El spec
+lleva una sección **Frontend Skills** con lo que salió de cada uno. Si el proyecto tiene un
+mock o una guía de UI, esa manda en estructura y textos; los skills deciden lo que el mock no
+define. El frontend lo implementas tú en el hilo principal (los subagentes no pueden invocar
+skills). Antes de la revisión de código, corre `emil:break-ui` sobre lo construido.
+
+---
+
+## 2 · Spec por task
+
+Un spec por task pendiente de la Phase, en `docs/specs/` (p. ej.
+`docs/specs/task-1.3-carga-de-datos.md`).
+
+### 2.1 — Reutilizar antes de crear
+
+Nunca construyas desde cero lo que el código ya tiene:
+`BUSCAR → ENTENDER → REUTILIZAR → EXTENDER → CREAR`. Invoca el skill `reuse-first` y síguelo.
+Como mínimo:
+
+```bash
+D=~/.claude/skills/reuse-first/scripts/discover.py
+python3 $D search "<el concepto de la task, en 2-3 vocabularios distintos>"
+python3 $D similar "<cada nombre que planeas crear>"
+python3 $D map --extension-points          # para un servicio/componente/estrategia/adaptador nuevo
+python3 $D deps --check <lib>              # para CADA librería que quiera el spec
+python3 $D show <símbolo>                  # lee lo que encontraste: un match no es evidencia
+```
+
+Lee los candidatos. Nunca reutilices ni extiendas código que el proyecto marca como obsoleto o
+muerto (ver su `CLAUDE.md`).
+
+### 2.2 — Contenido del spec
+
+Objetivo · **Reuse Inventory** · Estructuras de datos y tipos · Librerías requeridas · Pasos de
+implementación · Casos borde y manejo de errores · Plan de pruebas · **Frontend Skills** (si
+toca `ui/`). **Reuse Inventory**, con esta forma:
+
+```
+SEARCHED     <términos usados>                      Index: <N> símbolos
+REUSE        <qué se usa tal cual> — ruta/archivo.py:123
+EXTEND       <qué se extiende y con qué> — ruta/archivo.py:45
+CREATE       <qué se crea> en <ruta> — no existe porque <razón concreta>
+DEPS         Ninguna nueva. | <lib>: propuesta, sin equivalente instalado (deps --check)
+CONVENTIONS  <patrón> tomado de ruta/archivo.py:67
+RISKS        <duplicación o código muerto encontrado y dejado a propósito>
+```
+
+Reglas:
+
+1. Cada paso de implementación se etiqueta `REUSE` / `EXTEND` / `CREATE`; los dos primeros
+   citan el `archivo:línea` en que se apoyan.
+2. Cada `CREATE` se justifica: *"Busqué `<X>`; encontré `<A en archivo:línea>` y `<B en
+   archivo:línea>`; ninguno basta porque `<razón concreta>`."* Razones válidas: contrato
+   incompatible, acoplaría capas que deben ir separadas, lo existente está obsoleto o cambiarlo
+   rompería a sus otros llamadores. No valen "es más rápido escribirlo" ni "no me gusta el
+   existente".
+3. `Librerías requeridas` solo lista librerías verificadas con `deps --check`. Una no declarada
+   es el disparador 10 (§3), nunca una adición silenciosa.
+4. Los archivos nuevos van donde el proyecto ya pone cosas de ese tipo, con el nombre, manejo
+   de errores y tipado de sus vecinos.
+5. Extender le gana a clonar.
+6. Reutilizar no autoriza refactorizar: lo malo que encuentres va a `RISKS`.
+
+Ningún spec pasa a revisión sin evidencia real `archivo:línea` en el Reuse Inventory, cada paso
+etiquetado, cada `CREATE` justificado y cada librería verificada.
+
+Cada spec añade además dos secciones:
 
 - **Files this change may touch** — lista cerrada, tests incluidos. Es el boundary.
 - **Registro de supuestos** — tabla `# · Supuesto · Fuente · Estado`, con las fuentes válidas
@@ -194,8 +297,9 @@ Un grupo de `Parallel Groups` se ejecuta en paralelo **solo si, con los specs ya
 
 1. Las listas **Files this change may touch** de sus specs son disjuntas (compáralas, no lo
    asumas del PRD).
-2. Ninguna toca un archivo caliente ni `ui/` (condiciones 3 y 4 de
-   `~/.claude/skills/exe-prd/SKILL.md` § Paso A).
+2. Ninguna toca `ui/` ni un **archivo caliente**: migraciones, `bootstrap`/`runtime.py` y
+   cualquier ensamblado, `__init__.py` con exports, `openapi.yaml`, `ui/src/api/`,
+   `pyproject.toml`, lockfiles, configs de ejemplo.
 3. Ninguna depende de trabajo **sin commit** del árbol actual. Un worktree nace de `HEAD`: no
    ve las tasks anteriores de la Phase que siguen en staging. Si el grupo depende de una de
    ellas, va secuencial (no hagas commit por tu cuenta para destrabarlo).
@@ -208,8 +312,9 @@ Si falla cualquiera, ese grupo va secuencial y lo dices en una línea. Sin grupo
 
 ### 4.b — Secuencial (flujo normal)
 
-Igual que `/next` Stage 4: `coding-agent` con la ruta del spec, luego `testing-agent`; el
-frontend lo implementas tú con los skills de `emil`. Todos los prompts llevan la Regla 0.
+Por task: `coding-agent` con la ruta del spec y espera su resumen; después `testing-agent` con
+el mismo spec (unitarios de todo lo nuevo e integración del feature). El frontend lo
+implementas tú (Regla 3). Todos los prompts llevan la Regla 0.
 
 ### 4.c — Paralelo
 
@@ -239,21 +344,31 @@ y repite; no pases a la etapa 6 en rojo.
 → flow: `set $1 phase <n> testing` al entrar; si hay rojo y vuelves a tocar código,
 `implementing` y de nuevo `testing`.
 
-## 6 · Revisión de código — igual que `/next` Stage 4.5
+## 6 · Revisión de código
 
-Una sola pasada sobre el diff **completo de la Phase**: `emil:break-ui` si tocó `ui/`,
-`ai-code-reviewer` contra los specs, y después `ponytail:ponytail-review`. Mismas reglas de
-`/next` para qué se corrige y qué va al resumen. Las correcciones llevan la Regla 0 y vuelven
-a correr los tests afectados.
+**No te saltes esta etapa.** Una sola pasada sobre el diff **completo de la Phase**
+(`git diff HEAD`):
+
+1. `emil:break-ui` si tocó `ui/`.
+2. `ai-code-reviewer` contra los specs, `.claude/CLAUDE.md` del proyecto (si existe) y
+   `~/.claude/sdd/CONSTITUTION.md`. Valores fijos en el código, lógica de más o desvíos del
+   spec se corrigen (tú o `coding-agent` con instrucciones concretas). Si hay varios caminos
+   válidos y ninguno es claramente mejor, pregunta al usuario.
+3. Con eso corregido, `ponytail:ponytail-review` en el hilo principal. Todo **Must fix** se
+   corrige; los demás van al reporte final para que decida el usuario. Ante conflicto con el
+   proyecto, la prioridad de la Regla 0.
+
+Las correcciones llevan la Regla 0 y vuelven a correr los tests afectados.
 
 → flow: `set $1 phase <n> code_review` al entrar; si las correcciones tocan código,
 `implementing` → `testing` → `code_review`.
 
-## 7 · Cierre — igual que `/next` Stage 5 y 6
+## 7 · Cierre
 
 - Marca `[x]` cada task con su resumen de implementación y la Phase como **✅ COMPLETED**.
 - **Sin commit automático:** deja los cambios en staging y pregunta.
-- Tablero de tareas según `/next` Stage 6, si el proyecto usa uno.
+- Tablero: **Regla 2 — Cierre**. El ticket pasa a `CODE COMPLETE` cuando el usuario confirme
+  el commit, no al cerrar la Phase.
 
 → flow: por cada task, `set $1 task <id> done --summary "<resumen de implementación>"`; la
 Phase a `awaiting_commit`. Pasa a `completed` cuando el usuario confirme el commit (en esta
@@ -268,5 +383,6 @@ Preguntas:  <disparadores que se abrieron y decisiones D-*, o ninguna>
 Ejecución:  <grupos que corrieron en paralelo · los que cayeron a secuencial y por qué>
 Tests:      <comandos y resultado>
 Review:     <hallazgos corregidos · Should fix / Nice to have para decidir>
+Tablero:    <ticket → estado | saltado y por qué | Phase sin clave>
 Pendiente:  <commit, verificación manual, siguiente Phase>
 ```
