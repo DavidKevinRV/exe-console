@@ -270,7 +270,7 @@ export async function jiraTickets({ site, email, token }, start, end, fetchImpl 
     return res.json()
   }
   const fields = await call('GET', '/rest/api/3/field')
-  const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gl-sprint')?.id
+  const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint')?.id
   const points = fields.filter((f) => /story point/i.test(f.name)).map((f) => f.id)
   // JQL solo sabe de fechas en la zona del perfil de Jira: se pide con dos días de margen y se filtra exacto aquí
   const day = (d, shift) => new Date(d.getTime() + shift * DAY).toISOString().slice(0, 10)
