@@ -1,5 +1,10 @@
 // Inglés. Clave: el texto en español tal como está en el código (ver t() en ui.svelte.js); si falta, se ve el español.
 export const en = {
+  "Copiar": "Copy",
+  "Copiado": "Copied",
+  "No se pudo copiar": "Copy failed",
+  "Vista previa": "Preview",
+  "Ver código": "View source",
   "{n} líneas escritas": "{n} lines written",
   "… {n} líneas más": "… {n} more lines",
   "(terminal), escribe": "(terminal), type",
