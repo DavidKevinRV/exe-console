@@ -193,6 +193,10 @@ integración.
 
 Sin commit automático: deja los cambios en staging y pregunta.
 
+- **Antes de proponer el commit:** `git diff --cached --stat`. Si pasa de **400 líneas** (sin
+  lockfiles ni generados), dilo y propón cómo partirlo en PRs que se sostengan solos. Recuerda al
+  usuario que el PR **no se mergea sin la aprobación de otra persona** y que el CI debe quedar verde.
+
 ---
 
 # Stage 6 — Tablero (opcional)
