@@ -170,8 +170,42 @@
     return true
   }
 
-  let lastEsc = 0
+  let escapeTimer = $state(null)
+  let canStop = $derived(active && !agent && connected && alive && status !== 'idle')
+
+  function resetEscape() {
+    clearTimeout(escapeTimer)
+    escapeTimer = null
+  }
+
+  function stop() {
+    resetEscape()
+    if (canStop) post({ t: 'stop' })
+  }
+
+  $effect(() => {
+    // No arrastrar una pulsación a otra sesión, turno o pregunta.
+    if (!canStop) return
+    req?.id
+    return resetEscape
+  })
+
   function keydown(e) {
+    if (e.key !== 'Escape' || e.isComposing) resetEscape()
+    if (e.key === 'Escape' && !e.isComposing && canStop) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      if (escapeTimer !== null) return stop()
+      if (matches.length) hidden = true
+      // Esperar la segunda pulsación antes de omitir o rechazar una petición.
+      const pending = req?.id
+      escapeTimer = setTimeout(() => {
+        resetEscape()
+        if (pending && pending === req?.id && canStop && document.activeElement === box) skip()
+      }, 800)
+      return
+    }
     if (req) return requestKey(e)
     // Tab acepta la sugerencia solo con la caja vacía; si no, sigue moviendo el foco
     if (e.key === 'Tab' && !e.shiftKey && !text && suggestion) {
@@ -193,12 +227,6 @@
         e.preventDefault()
         return complete_(matches[cursor])
       }
-    }
-    // Esc dos veces seguidas detiene a Claude, igual que el botón Detener
-    if (e.key === 'Escape' && !e.isComposing) {
-      if (status !== 'idle' && e.timeStamp - lastEsc < 500) post({ t: 'stop' }), (lastEsc = 0)
-      else lastEsc = e.timeStamp
-      return
     }
     if (recallSent(e)) return
     // dentro de un bloque ``` sin cerrar, Enter agrega línea (como en Slack)
@@ -329,13 +357,19 @@
   })
 </script>
 
+{#snippet stopIcon()}
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+    <rect x="2" y="2" width="12" height="12" rx="2" fill="currentColor" />
+  </svg>
+{/snippet}
+
 <div class="chat" hidden={!active}>
   {#if agent}
     <div class="agent-head">
       <button class="btn ghost" onclick={() => show(null)}>← Chat{status === 'waiting' ? ` · ${t('te espera')}` : ''}</button>
       <span class="subject" title={agent.description}>{agent.summary || agent.description || agent.name}</span>
       <span class="muted">{t(AGENT_STATE[agent.state] ?? agent.state)}{agent.tokens ? ` · ${Math.round(agent.tokens / 1000)}k tokens` : ''}</span>
-      {#if agent.state === 'running'}<button class="btn" onclick={() => post({ t: 'stopAgent', id: agent.id })}>{t('Detener')}</button>{/if}
+      {#if agent.state === 'running'}<button class="btn stop" aria-label={t('Detener')} title={t('Detener')} onclick={() => post({ t: 'stopAgent', id: agent.id })}>{@render stopIcon()}</button>{/if}
     </div>
   {/if}
 
@@ -460,7 +494,7 @@
     <div class="box">
     <!-- Espejo detrás del textarea: pinta el fondo de los tramos `código` y ```bloques``` -->
     <div class="mirror" class:mono={text.startsWith('!') || code === 'triple'} aria-hidden="true" bind:this={mirror}>{@html codeMarks(text)}</div>
-    <textarea bind:this={box} bind:value={text} onkeydown={keydown} onscroll={() => (mirror.scrollTop = box.scrollTop)} rows="3" aria-label={t('Mensaje para Claude')} class:bash={text.startsWith('!')} class:code={code === 'triple'}
+    <textarea bind:this={box} bind:value={text} onkeydown={keydown} onblur={resetEscape} onscroll={() => (mirror.scrollTop = box.scrollTop)} rows="3" aria-label={t('Mensaje para Claude')} class:bash={text.startsWith('!')} class:code={code === 'triple'}
       oninput={() => ((cursor = 0), (hidden = false), (recall = 0))} aria-controls="{id}-commands"
       aria-activedescendant={matches.length ? `${id}-cmd-${cursor}` : undefined}
       placeholder={req
@@ -468,6 +502,15 @@
         : suggestion ? `${suggestion}  (Tab)` : t('Enter envía · Shift+Enter agrega una línea')}></textarea>
     </div>
     <div class="row">
+      {#if escapeTimer !== null}
+        <span class="stop-hint" role="status"><kbd>Esc</kbd> → {t('Detener')}</span>
+      {/if}
+      {#if status !== 'idle'}
+        <button type="button" class="btn stop" onclick={stop} disabled={!canStop}
+          aria-label={t('Detener')} title={t('Detener') + ' (Esc Esc)'} class:armed={escapeTimer !== null}>
+          {@render stopIcon()}
+        </button>
+      {/if}
       {#if req}
         <button type="button" class="btn ghost" onclick={skip}>{t(req.kind === 'ask' ? 'Omitir' : 'Rechazar')} <kbd>Esc</kbd></button>
         {#if req.kind === 'ask'}
@@ -478,7 +521,6 @@
           <button class="btn primary" disabled={!connected || !alive}>{t('Rechazar con este comentario')} <kbd>↵</kbd></button>
         {/if}
       {:else}
-        {#if status !== 'idle'}<button type="button" class="btn" onclick={() => post({ t: 'stop' })}>{t('Detener')}</button>{/if}
         <button class="btn primary" disabled={!connected || !alive || !text.trim()}>{t('Enviar')}</button>
       {/if}
     </div>
@@ -542,6 +584,9 @@
   .choices button.deny .label { color: var(--alert); }
   kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: 11px var(--mono); }
   .choices [aria-selected=true] kbd { border-color: var(--accent); color: var(--accent); }
+  .btn.stop { width: 32px; padding: 0; justify-content: center; border-radius: 50%; color: var(--text); }
+  .btn.stop:hover, .btn.stop.armed { color: var(--alert); border-color: currentColor; }
+  .stop-hint { align-self: center; color: var(--muted); font-size: 12px; }
   .row kbd { margin-left: 2px; border-color: currentColor; color: inherit; opacity: 0.7; }
   input, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; }
   textarea { resize: none; position: relative; background: transparent; }
