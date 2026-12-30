@@ -18,6 +18,7 @@
   import Feature from './lib/Feature.svelte'
   import History from './lib/History.svelte'
   import Preferences from './lib/Preferences.svelte'
+  import DevMetrics from './lib/DevMetrics.svelte'
   import Confirm from './lib/Confirm.svelte'
   import { ask } from './lib/confirm.svelte.js'
   import Metrics from './lib/Metrics.svelte'
@@ -39,6 +40,7 @@
   let active = $state(null) // id de sesión
   let error = $state('')
   let history = $state(false) // panel de chats anteriores
+  let devMetrics = $state(false)
   let prefs = $state(null) // ventana de preferencias: null | 'appearance' | 'devices' | 'settings'
   let prefsInstant = $state(false) // abierta con teclado: sin animación
   const openPrefs = (tab, instant = false) => ((prefsInstant = instant), (prefs = tab))
@@ -235,6 +237,10 @@
       <span>{t('Dispositivos')}</span>
       <span class="status-dot" data-health={health}></span>
     </button>
+    <button class="remote" aria-haspopup="dialog" onclick={() => (devMetrics = true)}>
+      <Icon name="arrow" size={15} />
+      <span>{t('Mis métricas')}</span>
+    </button>
     {#if idleRepos.length}
       <div class="label">{t('Repositorios')}</div>
       <nav aria-label="Repos">
@@ -376,6 +382,8 @@
   <Preferences bind:tab={prefs} instant={prefsInstant} {remote} sessions={data.sessions} {call} onremote={(next) => (remote = next)} onchange={refresh}
     onclose={() => (prefs = null)} />
 {/if}
+
+{#if devMetrics}<DevMetrics onclose={() => (devMetrics = false)} />{/if}
 
 <Metrics sessions={data.sessions} active={tabs.find((s) => s.id === active)} onagent={openAgent} repo={data.repo} />
 

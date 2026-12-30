@@ -1,9 +1,24 @@
 {
   "project": "/ruta/a/tu/proyecto",
   "agents": {
-    "claude": ["claude"],
-    "gemini": ["gemini"],
-    "shell": ["zsh", "-l"]
+    "claude": [
+      "claude"
+    ],
+    "gemini": [
+      "gemini"
+    ],
+    "shell": [
+      "zsh",
+      "-l"
+    ]
   },
-  "repos": []
+  "repos": [],
+  "metrics": {
+    "org": "tu-org-de-github",
+    "jira": {
+      "site": "https://tu-sitio.atlassian.net",
+      "email": "tu@correo",
+      "token": "token de API de Jira"
+    }
+  }
 }

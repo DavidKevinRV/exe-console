@@ -9,6 +9,7 @@ import * as pty from 'node-pty'
 import { getSessionInfo, getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk'
 import { WebSocketServer } from 'ws'
 import { createChat } from './chat.js'
+import { createDevMetrics } from './devMetrics.js'
 import { branches, createGithub, currentBranch, switchBranch } from './github.js'
 import { startPrompt } from './relay.js'
 import { createNotifications } from './notifications.js'
@@ -122,6 +123,7 @@ export function exeConsole(configPath = 'config.json') {
 
   // siempre el flow.py del proyecto principal: no se ejecuta código de los repos agregados
   const github = createGithub()
+  const devMetrics = createDevMetrics(config)
 
   const flow = (repo, ...args) =>
     new Promise((resolve) => {
@@ -392,6 +394,14 @@ export function exeConsole(configPath = 'config.json') {
       }
     }
     if (route === 'GET github') return json(res, 200, await github(repo, { fresh: url.searchParams.has('fresh') }))
+    if (route === 'GET devmetrics') {
+      try {
+        const q = url.searchParams
+        return json(res, 200, await devMetrics({ mode: q.get('mode'), date: q.get('date'), fresh: q.has('fresh') }))
+      } catch (err) {
+        return json(res, 502, { error: String(err.message ?? err) })
+      }
+    }
     if (route === 'GET history') {
       const limit = Math.min(Number(url.searchParams.get('limit')) || 50, 200)
       const offset = Number(url.searchParams.get('offset')) || 0

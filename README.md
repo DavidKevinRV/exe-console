@@ -30,6 +30,7 @@ Requisitos: macOS, Node 20+, Python 3.11+, [Claude Code](https://claude.com/clau
 - `config.json` (no se versiona; parte de `config.example.json`): ruta del proyecto principal, repos y agentes que se pueden abrir. `python` es opcional: por defecto se usa el entorno que crea `install.sh`.
 - El estado se lee y se escribe solo a través de `~/.claude/flow/flow.py` (los YAML viven en `<repo>/.claude/flow/features/`); la app nunca toca el YAML.
 - Solo escucha en loopback y rechaza peticiones de otro origen: la terminal corre agentes con tus permisos.
+- **Mis métricas** (debajo de Dispositivos): reporte diario o semanal de quien usa la consola con las fórmulas de engineering-insights (perfil Development v3). GitHub se lee de toda la org de `metrics.org` con `gh` y Jira de `metrics.jira` (`site`, `email`, `token`; los tickets asignados al dueño del token); todo solo lectura. Los botones Jr, Mid y Sr cambian la expectativa de líneas (10,500 · 11,800 · 13,800 por semana; el diario es ÷ 5) y el índice se recalcula para el nivel elegido. No entran Sonar, la complejidad (CCN) ni los bugs repetidos. El reporte se guarda 5 min; «Actualizar» lo vuelve a pedir.
 - Las sesiones viven en el proceso de `npm run dev`: recargar la página no las mata, reiniciar el servidor sí.
 
 ## App de Mac
