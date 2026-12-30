@@ -17,10 +17,11 @@ struct ChatView: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(chat.items) { item in
                         ItemView(item: item, chat: chat).id(item.id)
+                            .disabled(!chat.connected && (item.kind == "ask" || item.kind == "permission"))
                             .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 8)))
                     }
                     if let error = chat.error {
-                        Text(error).foregroundStyle(Ink.alert).font(.footnote)
+                        Label(error, systemImage: "arrow.clockwise").foregroundStyle(Ink.muted).font(.footnote)
                     }
                 }
                 .padding()
@@ -56,12 +57,15 @@ struct ChatView: View {
                 } label: {
                     Text(chat.models.first { $0.value == chat.selected }?.displayName ?? "modelo").font(.caption)
                 }
-                .disabled(!chat.alive || chat.models.isEmpty)
+                .disabled(!chat.connected || !chat.alive || chat.models.isEmpty)
             }
         }
         .onAppear {
-            chat.open(server, id: session.id)
             if text.isEmpty { text = draft }
+        }
+        .onChange(of: scene, initial: true) {
+            if scene == .background { chat.close() }
+            if scene == .active { chat.open(server, id: session.id) }
         }
         .task(id: scene) {
             if scene == .active { await server.trackVisibleChat(session.id) }
@@ -87,6 +91,7 @@ struct ChatView: View {
                     .disabled(!chat.alive)
                 if chat.status != "idle", text.isEmpty {
                     Button { chat.stop() } label: { Image(systemName: "stop.circle.fill").font(.title2).frame(width: 44, height: 44) }
+                        .disabled(!chat.connected)
                         .accessibilityLabel("Detener")
                 } else {
                     Button {

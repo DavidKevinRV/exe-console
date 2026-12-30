@@ -3,8 +3,6 @@ import SwiftUI
 import UIKit
 
 struct TerminalHost: UIViewRepresentable {
-    let server: Server
-    let id: String
     let controls: TerminalControls
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -27,18 +25,33 @@ struct TerminalHost: UIViewRepresentable {
         view.caretColor = UIColor(Ink.accent)
         view.font = .monospacedSystemFont(ofSize: controls.fontSize, weight: .regular)
         view.terminalDelegate = context.coordinator
-        context.coordinator.connect(server.socket("pty/\(id)"), to: view)
+        configureReceiver(view, context: context)
         DispatchQueue.main.async { _ = view.becomeFirstResponder() }
         return view
     }
 
     func updateUIView(_ view: TerminalView, context: Context) {}
 
+    private func configureReceiver(_ view: TerminalView, context: Context) {
+        let coordinator = context.coordinator
+        controls.receive = { [weak view, weak coordinator] text, first in
+            guard let view, let coordinator else { return }
+            if first {
+                // attachPty repite el historial completo, incluso cuando está vacío.
+                view.clearSearch()
+                view.resetToInitialState()
+                coordinator.redraw = true
+                let size = view.terminalDimensions
+                coordinator.sizeChanged(source: view, newCols: size.cols, newRows: size.rows)
+            }
+            view.feed(text: text)
+        }
+    }
+
     static func dismantleUIView(_ view: TerminalView, coordinator: Coordinator) {
         NotificationCenter.default.removeObserver(coordinator)
         coordinator.resizeTask?.cancel()
         coordinator.controls = nil
-        coordinator.task?.cancel(with: .goingAway, reason: nil)
     }
 
     final class Coordinator: NSObject, TerminalViewDelegate {
@@ -51,36 +64,11 @@ struct TerminalHost: UIViewRepresentable {
             if gesture.state == .began { initialSize = controls.fontSize }
             controls.resize(initialSize * gesture.scale)
         }
-        var task: URLSessionWebSocketTask?
         var resizeTask: Task<Void, Never>?
-        private var redraw = true // el primer tamaño fuerza al TUI a repintarse entero, como en la web
-
-        func connect(_ task: URLSessionWebSocketTask, to view: TerminalView) {
-            self.task = task
-            task.resume()
-            Task { [weak view] in
-                do {
-                    while true {
-                        let message = try await task.receive()
-                        guard let view, controls?.view === view else { return }
-                        controls?.connected = true
-                        if case .string(let text) = message { view.feed(text: text) }
-                    }
-                } catch {
-                    guard let view, controls?.view === view else { return }
-                    controls?.connected = false
-                    controls?.failure = error.localizedDescription
-                }
-            }
-        }
-
-        private func post(_ msg: [String: Any]) {
-            guard let task, let data = try? JSONSerialization.data(withJSONObject: msg) else { return }
-            task.send(.string(String(decoding: data, as: UTF8.self))) { _ in }
-        }
+        var redraw = true
 
         func send(source: TerminalView, data: ArraySlice<UInt8>) {
-            post(["t": "i", "d": String(decoding: data, as: UTF8.self)])
+            controls?.connection.post(["t": "i", "d": String(decoding: data, as: UTF8.self)])
         }
 
         func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
@@ -90,7 +78,8 @@ struct TerminalHost: UIViewRepresentable {
             resizeTask = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(75))
                 guard !Task.isCancelled, let self else { return }
-                self.post(["t": "r", "cols": newCols, "rows": newRows, "redraw": self.redraw])
+                guard let connection = self.controls?.connection, connection.connected else { return }
+                connection.post(["t": "r", "cols": newCols, "rows": newRows, "redraw": self.redraw])
                 self.redraw = false
                 self.controls?.dimensions = "\(newCols) × \(newRows)"
             }

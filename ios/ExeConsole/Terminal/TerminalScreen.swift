@@ -10,7 +10,7 @@ struct TerminalScreen: View {
 
     var body: some View {
         let current = selected ?? session.id
-        TerminalWorkspace(server: server, id: current, full: $full)
+        TerminalWorkspace(server: server, id: current, alive: sessions.first { $0.id == current }?.alive ?? session.alive, full: $full)
             .id(current)
             .navigationTitle(current)
             .navigationBarTitleDisplayMode(.inline)
@@ -37,9 +37,10 @@ struct TerminalScreen: View {
 private struct TerminalWorkspace: View {
     let server: Server
     let id: String
+    let alive: Bool
     @Binding var full: Bool
     @State private var controls = TerminalControls()
-    @State private var attempt = 0
+    @Environment(\.scenePhase) private var scene
     @State private var query = ""
     @State private var searching = false
     @State private var preferences = false
@@ -50,18 +51,15 @@ private struct TerminalWorkspace: View {
     var body: some View {
         VStack(spacing: 0) {
             if searching { searchBar }
-            if let failure = controls.failure {
+            if controls.connection.retrying || !alive {
                 HStack {
-                    Text(failure).font(.caption).lineLimit(2).foregroundStyle(Ink.alert)
+                    if alive { ProgressView().controlSize(.small) }
+                    Text(alive ? "Reconectando a la Mac…" : "La sesión terminó")
                     Spacer()
-                    Button("Reconectar") {
-                        controls = TerminalControls()
-                        attempt += 1
-                    }.buttonStyle(PrimaryAction())
-                }.padding(8)
+                }
+                .font(.caption).foregroundStyle(Ink.muted).padding(8)
             }
-            TerminalHost(server: server, id: id, controls: controls)
-                .id(attempt)
+            TerminalHost(controls: controls)
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .bottomTrailing) {
@@ -81,9 +79,9 @@ private struct TerminalWorkspace: View {
                 }
             if !full && !searching && !(vertical == .compact && controls.focused) {
                 HStack(spacing: 7) {
-                    Circle().fill(controls.failure != nil ? Ink.alert : controls.connected ? Ink.ok : Ink.accent)
+                    Circle().fill(controls.connection.connected ? Ink.ok : Ink.accent)
                         .frame(width: 7, height: 7)
-                    Text(controls.failure != nil ? "Sin conexión" : controls.connected ? controls.dimensions : "Conectando")
+                    Text(!alive ? "Finalizada" : controls.connection.connected ? controls.dimensions : "Conectando")
                     Spacer()
                     Button { controls.resize(controls.fontSize - 1) } label: { Image(systemName: "minus").frame(width: 36, height: 36) }
                         .accessibilityLabel("Reducir texto")
@@ -100,6 +98,9 @@ private struct TerminalWorkspace: View {
                 TerminalKeyboard(controls: controls)
             }
         }
+        .onChange(of: scene, initial: true) { syncConnection() }
+        .onChange(of: alive) { syncConnection() }
+        .onDisappear { controls.connection.close() }
         .background(Ink.bg.ignoresSafeArea())
         .animation(reduced ? nil : .easeInOut(duration: 0.18), value: searching)
         .toolbar {
@@ -146,6 +147,16 @@ private struct TerminalWorkspace: View {
             Button("Cancelar", role: .cancel) {}
         } message: { text in
             Text("La terminal podría ejecutar comandos.\n\n" + String(text.prefix(240)))
+        }
+    }
+
+    private func syncConnection() {
+        if scene == .background || !alive {
+            controls.connection.close()
+        } else if scene == .active {
+            controls.connection.open(server, id: id) { [weak controls] text, first in
+                controls?.receive?(text, first)
+            }
         }
     }
 
